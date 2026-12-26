@@ -1,0 +1,113 @@
+# --- gym 통합 sim 프로파일 (integration_pkg stack.launch.py env:=sim) ---
+# f1tenth_gym_ros + planning_ws sim_race(perception:=lidar)와 함께 사용:
+#   /scan_overlay (가상 장애물 합성점 포함, frame ego_racecar/laser)
+#     -> obstacle_detector (TF map 변환) -> /perception/obstacles_detected (map frame)
+#     -> planning perception_obstacle_bridge -> /perception/obstacles_frenet -> spliner
+# /perception/obstacles는 쓰지 않는다 — sim에선 virtual_obstacle_node가 같은
+# 이름으로 f1tenth_planning_msgs를 발행하므로 타입 충돌을 피해야 한다.
+#
+# 2026-08-12부터 env:=sim 의 **거동 파라미터는 real_car.yaml과 같다**. 예전엔
+# 플래닝 속도/시야가 params.yaml 기본값(저속)이라 여기 range_max 도 그 짝인
+# 10 m 였는데, 그 상태로는 "sim에선 됐다"가 실차와 대응되지 않았다.
+# 벽을 큰 클러스터로 잡는 현상은 gym에서도 그대로 나므로(실측 radius 1.0~3.2 m),
+# 필터가 빠져 있으면 sim만 유령 장애물로 정지하고 그게 인지 문제인지 플래닝
+# 문제인지 구분할 수 없게 된다.
+#
+# env:=sim 이 env:=sim_real_car 와 다른 점은 파라미터가 아니라 launch 다:
+# sim 은 pf:=false(GT odom) + vehicle:=gym_default(관대한 물리)라 "빠른 확인"용이고,
+# 실차 판정 근거로 쓸 수 있는 건 sim_real_car 쪽뿐이다.
+obstacle_detector_node:
+  ros__parameters:
+    # real_car 미러: 초대형 원본은 분할하지 않고 통째로 폐기한다.
+    cluster_split_enabled: false
+    # --- 배선: sim ---
+    scan_topic: /scan_overlay
+    obstacle_topic: /perception/obstacles_detected
+    target_frame: map          # TF: gym bridge(map->base_link) + RSP(base_link->laser)
+    # --- TF 정책: real_car.yaml과 동일 ---
+    # tf_timeout은 반드시 0. rclpy Buffer는 timeout>0이면 20ms 단위 sleep
+    # 폴링을 하므로(geometry2 #327) 0.1이면 매 스캔 executor를 100ms 블로킹해
+    # /tf 콜백까지 굶는다. 0이면 즉시 실패 -> latest 폴백으로 넘어간다.
+    tf_timeout_sec: 0.0
+    tf_allow_latest_fallback: true
+    tf_max_age_sec: 0.3
+    # tf_fixed_frame(odom)은 여기서 **설정하지 않는다**. env:=sim 은 pf:=false가
+    # 기본이라 odom 프레임 자체가 없다 (sim_odom_drift_node는 pf:=true에서만
+    # 뜬다). 실차와 같은 map->odom->base_link 체인으로 보려면 env:=sim_real_car.
+    #
+    # 2026-08-12: 10.0 -> 12.0. env:=sim 의 플래닝이 저속·lookahead 10 m 프로파일을
+    # 쓰던 시절의 짝이었는데, 그 플래닝이 real_car 와 같아지면서(spliner/lookahead_m
+    # 12.0) 여기만 10 m 로 남으면 sim 만 12 m 에서 이미 보이는 장애물을 10 m 까지
+    # 버린다 — 조기 레인스위치가 안 되고 정적 장애물 앞 정지 가능 속도가 낮아진다.
+    range_max: 12.0
+    # 2026-08-12: 12 -> 19. real_car.yaml/sim_real_car.yaml 과 값이 갈리면 sim 이
+    # 실차와 다른 트래킹 지속시간으로 돌아 회피 검증이 대응되지 않는다.
+    # (track_timeout_sec 0.80 이 base 에서 이미 우선 적용되므로 지금은 fallback)
+    track_timeout: 19
+    # real_car.yaml과 동일 값을 명시. 없으면 노드 기본값으로 조용히 갈린다.
+    # 2026-08-12: 20.0 -> 60.0. real_car.yaml/sim_real_car.yaml 과 세트
+    # (근거는 real_car.yaml 주석 — 스로틀 사실상 해제 = 스캔당 1회 처리).
+    # 여기를 안 맞추면 sim 의 min_hits(3) 벽시계 검출지연이 실차의 2.5배로
+    # 남아 회피 타이밍 재현이 안 된다. test_sim_profiles_mirror_real_car 가
+    # 이 표류를 잡는다 (실제로 이 값 누락으로 실패했다).
+    process_rate_hz: 60.0
+    # ---- 이하 검출/필터: real_car.yaml과 동일 (근거·실측표는 그쪽 주석) ----
+    # 벽 fringe 억제. 상한은 검출률이 정한다(10 이상이면 벽에 붙은 장애물
+    # 검출이 94% -> 59%로 무너진다).
+    # 2026-08-24: 8/4 -> 6/3. 장애물 실측이 지름 0.58 -> 0.30 으로 줄어
+    # max_view_ahead 8 m 지점 여유가 +7 % 밖에 안 남았다. 4 까지 내리면
+    # 코너 벽 fringe 억제가 사라지므로 6 에서 멈춘다.
+    # ⚠️ 그 "+43 %" 는 지름 0.30 기준이고 **실제 콘은 지름 0.20** 이다 —
+    #    임계 6 의 8 m 여유는 실제로 -5 % (검출 한계 7.6 m). 값을 유지한
+    #    근거와 남은 위험은 real_car.yaml 의 min_cluster_size 주석에 있다.
+    # 근거·위험·되돌리는 법은 real_car.yaml 동일 블록.
+    min_cluster_size: 6
+    # 벽에서 open_space_dist_m 이상 떨어진 클러스터는 벽 fringe일 수 없으므로
+    # 4점까지 허용. 없으면 노드 기본값 0(비활성)이라 폭 0.2 m 물체를 놓쳐
+    # 막힌 통로에 '가짜 틈'이 생긴다 (실차 run_0806_155621).
+    min_cluster_size_open: 3
+    open_space_dist_m: 0.50
+    gating_distance: 0.45
+    # ---- 맵 벽 필터 ----
+    # 파라미터 이름은 real_car.yaml과 반드시 같아야 한다. 노드가 선언하지 않은
+    # 이름을 주면 rclpy는 에러 없이 조용히 무시한다 -> 껐는데 켰다고 믿게 된다.
+    # /map은 sim_race.launch.py의 nav2 map_server가 latched로 발행한다.
+    use_map_filter: true
+    map_topic: /map
+    wall_dist_min_m: 0.25
+    # 2026-08-17: 레이 일관성 필터 미러링 (real_car.yaml 근거, **비활성**).
+    # 08-15 커밋(6efca8e)이 real_car.yaml 에만 넣고 sim 두 프로파일을 빠뜨려
+    # test_sim_profiles_mirror_real_car 가 깨져 있었다. 값 동일, 꺼진 상태 동일.
+    use_ray_filter: false
+    ray_filter_margin_m: 1.5
+    ray_filter_probe_deg: 1.5
+    ray_filter_unstable_m: 0.5
+    # 2차 방어선: F1TENTH 차량(0.30x0.55 m) 클러스터 반경은 ~0.32 m.
+    # 이보다 크면 장애물이 아니다 — 트래킹 전에 버린다.
+    # 0.35 -> 0.55: real_car 미러 (3b3af85 가 real_car 만 올려 어긋나 있었다).
+    max_cluster_radius_m: 0.55
+    # ---- 트랙 경계(Frenet) 필터 — ForzaETH laserPointOnTrack 이식 ----
+    # /global_waypoints는 planner_stack의 global_trajectory_node가 발행한다.
+    use_track_filter: true
+    global_waypoints_topic: /global_waypoints
+    track_bound_inflation_m: 0.10
+    # 2026-08-13: 6.0 -> 8.0. real_car.yaml 과 동일 (근거·실측표는 그쪽 주석).
+    # 08-13 커밋이 real_car.yaml 만 올리고 여기를 두고 가서, sim 이 실차보다
+    # 2m 짧은 시야로 회피를 검증하고 있었다 — 이 값은 검출 **시점**을 직접
+    # 정하므로(run_0813_165312: s갭 6.10m 0점 / 6.00m 9점) 어긋난 채로는
+    # sim 의 "회피 늦음"이 파라미터 탓인지 물리 탓인지 구분되지 않는다.
+    # 0813 백 6.0 vs 8.0 A/B 검증 완료; 8.0 유지 근거는 real_car.yaml 참조.
+    max_view_ahead_m: 8.0
+    max_view_behind_m: 2.0
+    # boundary_polygon_xy: 미설정 = 비활성 (빈 리스트 []는 rclpy 타입오류 유발 — 쓰지 말 것)
+
+# sim에서는 입출력 토픽을 둘 다 바꿔야 한다:
+#  - 입력: /perception/obstacles는 virtual_obstacle_node가 f1tenth_planning_msgs로
+#    쓰고 있어 타입이 충돌한다. detector 출력(/perception/obstacles_detected)을 본다.
+#  - 출력: /perception/obstacle_markers도 virtual_obstacle_node가 이미 쓴다(클릭한
+#    ground-truth). 같은 토픽에 두 발행자가 붙으면 서로 마커를 덮어쓰므로 분리한다.
+#    GT(초록/빨강)와 실제 인지 결과를 나란히 비교할 수 있다는 게 오히려 이득.
+obstacle_viz_node:
+  ros__parameters:
+    viz/input_topic: /perception/obstacles_detected
+    viz/output_topic: /perception/obstacles_detected_markers

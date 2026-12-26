@@ -1,0 +1,26 @@
+[
+ {
+  "name": "accel_4.5",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": 1.163,
+  "wall_time": 1798285703.5517821,
+  "v_peak_odom": 4.52,
+  "v_at_brake": 4.518,
+  "dist_odom": 7.943,
+  "brake_dist_odom": 3.253,
+  "brake_time": 1.54,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.8,
+   -0.397,
+   0.398,
+   -35.156
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.215,
+   0.472,
+   1.683,
+   19.836
+  ]
+ }
+]

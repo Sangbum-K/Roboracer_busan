@@ -1,0 +1,25 @@
+stdin is not a terminal device. Keyboard handling disabled.[INFO] [1798286098.072735135] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1798286098.076270591] [rosbag2_storage]: Opened database '/home/miru/sysid_bags/sysid_1226_205455/bag/bag_0.db3' for READ_WRITE.
+[INFO] [1798286098.076727990] [rosbag2_recorder]: Listening for topics...
+[INFO] [1798286098.076914657] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1798286098.078989301] [rosbag2_recorder]: Subscribed to topic '/tf_static'
+[INFO] [1798286098.079437461] [rosbag2_recorder]: Subscribed to topic '/tf'
+[INFO] [1798286098.080178065] [rosbag2_recorder]: Subscribed to topic '/teleop'
+[INFO] [1798286098.080956091] [rosbag2_recorder]: Subscribed to topic '/sensors/imu/raw'
+[INFO] [1798286098.081308302] [rosbag2_recorder]: Subscribed to topic '/ackermann_cmd'
+[INFO] [1798286098.081677692] [rosbag2_recorder]: Subscribed to topic '/autonomy/ackermann_cmd'
+[INFO] [1798286098.082100890] [rosbag2_recorder]: Subscribed to topic '/joy'
+[INFO] [1798286098.084047910] [rosbag2_recorder]: Subscribed to topic '/sensors/core'
+[INFO] [1798286098.084657313] [rosbag2_recorder]: Subscribed to topic '/commands/motor/current'
+[INFO] [1798286098.085012183] [rosbag2_recorder]: Subscribed to topic '/commands/motor/speed'
+[INFO] [1798286098.085541944] [rosbag2_recorder]: Subscribed to topic '/sensors/imu'
+[INFO] [1798286098.085969391] [rosbag2_recorder]: Subscribed to topic '/commands/servo/position'
+[INFO] [1798286098.086320071] [rosbag2_recorder]: Subscribed to topic '/commands/motor/brake'
+[INFO] [1798286098.087069355] [rosbag2_recorder]: Subscribed to topic '/odom'
+[INFO] [1798286098.087461462] [rosbag2_recorder]: Subscribed to topic '/safety/emergency_stop'
+[INFO] [1798286098.087954475] [rosbag2_recorder]: Subscribed to topic '/scan'
+[INFO] [1798286098.088308119] [rosbag2_recorder]: Subscribed to topic '/estop_cmd'
+[INFO] [1798286098.088382049] [rosbag2_recorder]: Recording...
+[INFO] [1798286148.925819370] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798286148.927139635] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1798286148.927181313] [rosbag2_recorder]: Recording stopped

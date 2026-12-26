@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>raceline tuner</title>
+<style>
+:root{
+  --bg:#11151c; --panel:#171d26; --line:#2a3340; --ink:#e6ecf4; --dim:#8b98a9;
+  --accent:#5aa9ff; --warn:#ffb02e; --bad:#ff4d4d; --ok:#37d67a;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{
+  background:var(--bg);color:var(--ink);
+  font:13px/1.45 ui-sans-serif,system-ui,"Noto Sans KR",sans-serif;
+  display:grid;grid-template-rows:auto auto 1fr;overflow:hidden;
+}
+button,select,input{
+  background:#1e2632;color:var(--ink);border:1px solid var(--line);
+  border-radius:6px;padding:5px 9px;font:inherit;
+}
+button{cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:#1d3b5c;border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+#bar,#bar2{
+  display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+  padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);
+}
+#bar2{padding-top:6px;padding-bottom:6px;font-size:12px}
+.sep{width:1px;height:20px;background:var(--line);margin:0 2px}
+.badge{
+  padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;
+  border:1px solid transparent;white-space:nowrap;
+}
+.badge.ok{background:#173a28;color:var(--ok);border-color:#245b3d}
+.badge.warn{background:#3a2f12;color:var(--warn);border-color:#5c4a1c}
+.badge.bad{background:#3d1a1a;color:var(--bad);border-color:#5f2626}
+.badge.flat{background:#1e2632;color:var(--dim);border-color:var(--line)}
+label.sl{display:flex;align-items:center;gap:6px;color:var(--dim)}
+label.sl input[type=range]{width:110px}
+button.mini{padding:2px 7px;font-size:11.5px}
+button.mini.on{background:#1d3b5c;border-color:var(--accent)}
+#bar2>span:first-child,#bar2 b{color:var(--ink)}
+#bar2 b{font-variant-numeric:tabular-nums}
+#main{display:grid;grid-template-columns:1fr 430px;min-height:0}
+#trackwrap{position:relative;min-width:0}
+#track{width:100%;height:100%;display:block;cursor:crosshair}
+#track.pan{cursor:grabbing}
+#track.line{cursor:move}
+#hint{
+  position:absolute;left:10px;bottom:10px;color:var(--dim);font-size:11.5px;
+  background:#11151ccc;padding:6px 9px;border-radius:6px;pointer-events:none;
+  border:1px solid var(--line);max-width:62ch;
+}
+#hint code{background:#11151c;padding:1px 4px;border-radius:3px}
+#readout{
+  position:absolute;right:10px;top:10px;background:#11151ce6;padding:7px 10px;
+  border-radius:6px;border:1px solid var(--line);font-size:12px;min-width:180px;
+  pointer-events:none;font-variant-numeric:tabular-nums;
+}
+#side{
+  border-left:1px solid var(--line);display:grid;
+  /* 속도 그래프가 유일한 편집 손잡이라 다른 둘보다 크게 준다 — 막대가 높아야
+     잡기 쉽고, 같은 m/s 를 더 많은 픽셀로 나눠 미세 조절이 된다. */
+  grid-template-rows:1.7fr 1fr 1fr auto;min-height:0;background:var(--panel);
+}
+.chart{position:relative;border-bottom:1px solid var(--line);min-height:0}
+.chart canvas{width:100%;height:100%;display:block}
+#cSpeed canvas{cursor:ns-resize}
+#cSpeed.grab canvas{cursor:grabbing}
+#tip{
+  position:absolute;pointer-events:none;background:#0c1016ee;color:var(--ink);
+  border:1px solid var(--accent);border-radius:5px;padding:3px 7px;font-size:12px;
+  font-variant-numeric:tabular-nums;white-space:nowrap;display:none;z-index:5;
+}
+.chart .hd{
+  position:absolute;left:8px;top:5px;font-size:11.5px;color:var(--dim);
+  pointer-events:none;display:flex;gap:9px;align-items:center;flex-wrap:wrap;
+}
+.chart .hd b{color:var(--ink);font-weight:600}
+.chart .hd i{display:inline-block;width:9px;height:9px;border-radius:2px}
+#log{
+  max-height:150px;overflow:auto;padding:7px 10px;font-size:11.5px;
+  color:var(--dim);border-top:1px solid var(--line);white-space:pre-wrap;
+}
+#log .e{color:var(--bad)}
+#log .w{color:var(--warn)}
+#log .g{color:var(--ok)}
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <b style="color:var(--accent)">raceline tuner</b>
+  <span id="who" class="badge flat">…</span>
+  <div class="sep"></div>
+  <button id="save" class="primary">저장</button>
+  <button id="undo">되돌리기</button>
+  <select id="resetSel">
+    <option value="">리셋…</option>
+    <option value="reset_speed">속도 원본으로</option>
+    <option value="reset_line">라인 원본 복구 (구버전 편집 흔적)</option>
+    <option value="reset_all">전체 원본으로</option>
+  </select>
+  <div class="sep"></div>
+  <span id="badges" style="display:flex;gap:6px;flex-wrap:wrap"></span>
+</div>
+
+<div id="bar2">
+  <span title="막대 하나를 올리면 그 앞뒤로 몇 m 까지 옆 막대가 함께 따라오는지.
+좁게 = 그 코너만 · 넓게 = 진입·탈출까지 부드럽게">옆 막대 따라오는 범위</span>
+  <button class="mini" data-infl="1.5" title="그 코너만 — 짧은 헤어핀">좁게</button>
+  <button class="mini" data-infl="3" title="진입/탈출 포함 — 기본">보통</button>
+  <button class="mini" data-infl="6" title="긴 직선·완만한 코너">넓게</button>
+  <input id="infl" type="range" min="0.5" max="12" step="0.1" style="width:96px">
+  <b id="inflV"></b>
+  <div class="sep"></div>
+  <label class="sl"><input id="showMap" type="checkbox" checked> 맵</label>
+  <label class="sl"><input id="showBase" type="checkbox" checked> 원본선</label>
+  <label class="sl" id="refWrap" style="display:none"><input id="showRef" type="checkbox" checked> <span id="refName">비교선</span></label>
+  <label class="sl"><input id="showBad" type="checkbox" checked> 위반표시</label>
+</div>
+
+<div id="main">
+  <div id="trackwrap">
+    <canvas id="track"></canvas>
+    <div id="readout"></div>
+    <div id="hint">
+      속도는 오른쪽 <b>속도 막대</b>를 잡고 위/아래로 끕니다 — 잡은 막대는 좌우로
+      흔들려도 그 자리에 고정되고, 옆 막대가 설정한 범위만큼 따라옵니다.<br>
+      <b>휠</b> 커서 아래 막대 ±0.1 m/s · <b>Shift+클릭</b> 그 막대만 원본으로 ·
+      트랙 선을 <b>좌클릭 드래그</b>하면 라인을 튜닝합니다.<br>
+      빈 공간/우클릭 <b>드래그</b> 화면 이동 · <b>휠</b> 확대 · <b>더블클릭</b> 전체 맞춤 ·
+      회색 점선 = <b>mkcsv 원본</b>
+    </div>
+  </div>
+  <div id="side">
+    <div class="chart" id="cSpeed"><div class="hd">
+      <b>속도 [m/s]</b>
+      <span><i style="background:var(--accent)"></i> 현재</span>
+      <span style="color:#798394"><i style="background:#798394"></i> 원본</span>
+      <span style="color:var(--dim)">· 막대를 잡고 위/아래로 끄세요</span>
+    </div><canvas></canvas><div id="tip"></div></div>
+    <div class="chart" id="cGrip"><div class="hd">
+      <b>남은 그립</b>
+      <span style="color:var(--dim)">물리 mu − 요구 mu · 0 아래면 미끄러짐</span>
+    </div><canvas></canvas></div>
+    <div class="chart" id="cWall"><div class="hd">
+      <b>벽 여유 [m]</b>
+      <span style="color:var(--dim)">차 반폭 기준선 아래면 접촉</span>
+    </div><canvas></canvas></div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+let D = null;            // 서버 스냅샷
+let LAYERS = null;       // 맵 배경
+let REF = null;          // 비교용 다른 라인 (기본: params.yaml 의 배포 라인)
+let MAPIMG = null;
+let busy = false;
+// 속도 막대: 원본 격자에서 고르게 뽑은 스테이션. 사람이 잡는 대상이자
+// set_speed 가 받는 인덱스라, 화면과 서버 상태가 같은 격자 위에 있다.
+let BARS = null, barHover = -1;
+// 드래그 중에만 채워지는 로컬 미리보기 속도 배열 (null 이면 서버 값이 진실).
+let PREVIEW = null;
+
+function makeBars() {
+  const n = D.base.s.length;
+  const box = $("cSpeed").querySelector("canvas");
+  // 막대 하나가 최소 10 px 은 되게 — 마우스로 '잡는' 물건이라 얇으면 못 쓴다.
+  const usable = Math.max(box.clientWidth - 50, 60);
+  const count = Math.max(8, Math.min(48, Math.floor(usable / 10)));
+  const stride = Math.max(1, Math.round(n / count));
+  const idx = [];
+  for (let i = 0; i < n; i += stride) idx.push(i);
+  BARS = { idx, stride, halfPx: Math.max(3, 0.5 * 0.8 * usable / idx.length) };
+}
+
+/* 지금 그려야 할 속도 배열. 드래그 중이면 로컬 미리보기가 이긴다. */
+function speedNow() { return PREVIEW || D.speed; }
+
+/* ------------------------------------------------------------ 로그 */
+function log(msg, cls) {
+  const el = $("log");
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  div.textContent = msg;
+  el.appendChild(div);
+  while (el.childNodes.length > 200) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+/* ------------------------------------------------------------ 색 */
+function ramp(t, a) {                    // 0(느림) → 1(빠름)
+  const stops = [[0,[0,90,255]],[0.4,[0,225,205]],[0.72,[255,230,0]],[1,[255,40,0]]];
+  t = Math.max(0, Math.min(1, t));
+  let rgb = [255,40,0];
+  for (let i = 0; i < stops.length - 1; i++) {
+    const [t0,c0] = stops[i], [t1,c1] = stops[i+1];
+    if (t <= t1) {
+      const f = (t - t0) / (t1 - t0);
+      rgb = c0.map((c,k)=>Math.round(c+(c1[k]-c)*f));
+      break;
+    }
+  }
+  return a == null ? `rgb(${rgb.join(",")})` : `rgba(${rgb.join(",")},${a})`;
+}
+function speedColor(v, a) {
+  const lo = D.report.speed.min, hi = Math.max(D.report.speed.max, lo + 0.1);
+  return ramp((v - lo) / (hi - lo), a);
+}
+
+/* ------------------------------------------------------------ 뷰 변환 */
+const view = { cx:0, cy:0, k:60 };
+function W2S(x, y, W, H) {
+  return [(x - view.cx) * view.k + W/2, H/2 - (y - view.cy) * view.k];
+}
+function S2W(sx, sy, W, H) {
+  return [(sx - W/2) / view.k + view.cx, view.cy - (sy - H/2) / view.k];
+}
+function fitView() {
+  const c = $("track"), W = c.clientWidth, H = c.clientHeight;
+  const xs = D.out.xy.map(p=>p[0]), ys = D.out.xy.map(p=>p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  view.cx = (x0+x1)/2; view.cy = (y0+y1)/2;
+  view.k = 0.88 * Math.min(W/Math.max(x1-x0,1e-3), H/Math.max(y1-y0,1e-3));
+}
+
+/* ------------------------------------------------------------ 캔버스 크기 */
+function sizeAll() {
+  for (const c of document.querySelectorAll("canvas")) {
+    const w = c.clientWidth, h = c.clientHeight;
+    c.width = Math.max(1, Math.round(w*DPR));
+    c.height = Math.max(1, Math.round(h*DPR));
+    c.getContext("2d").setTransform(DPR,0,0,DPR,0,0);
+  }
+}
+
+/* ------------------------------------------------------------ 트랙 */
+function drawTrack() {
+  const c = $("track"), ctx = c.getContext("2d");
+  const W = c.clientWidth, H = c.clientHeight;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,W,H);
+  if (!D) return;
+
+  // 배경 맵. row 0 = world y 최소로 이미 뒤집혀 오므로 그대로 그린다.
+  if ($("showMap").checked && MAPIMG && LAYERS) {
+    const e = LAYERS.extent;
+    const [sx, sy] = W2S(e.x0, e.y0 + e.height_m, W, H);
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (e.yaw) ctx.rotate(-e.yaw);
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalAlpha = 0.55;
+    ctx.drawImage(MAPIMG, 0, 0, e.width_m*view.k, e.height_m*view.k);
+    ctx.restore();
+  } else if ($("showMap").checked && LAYERS && LAYERS.wall_px) {
+    const e = LAYERS.extent, r = e.res;
+    ctx.fillStyle = "#3a4453";
+    for (let i = 0; i < LAYERS.wall_px.cols.length; i++) {
+      const wx = e.x0 + (LAYERS.wall_px.cols[i]+0.5)*r;
+      const wy = e.y0 + (LAYERS.extent.height_m/r - LAYERS.wall_px.rows[i]-0.5)*r;
+      const [px,py] = W2S(wx, wy, W, H);
+      ctx.fillRect(px-1, py-1, 2, 2);
+    }
+  }
+
+  // 비교선 — 지금 편집 중인 라인이 아니라 **다른 라인**(기본: 배포 중인 라인).
+  // 원본선(회색 점선)과 색을 확실히 갈라야 한다: 원본선은 "이 라인의 편집 전",
+  // 비교선은 "아예 다른 라인" 이라 뜻이 다르다.
+  if (REF && $("showRef").checked) {
+    ctx.setLineDash([]); ctx.strokeStyle = "#b06ad9"; ctx.lineWidth = 2.0;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    REF.xy.forEach((p,i)=>{ const [x,y]=W2S(p[0],p[1],W,H);
+      i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+    ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+
+  // 원본 라인 (회색 점선)
+  if ($("showBase").checked) {
+    ctx.setLineDash([5,4]); ctx.strokeStyle = "#6b7684"; ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    D.base.xy.forEach((p,i)=>{ const [x,y]=W2S(p[0],p[1],W,H);
+      i ? ctx.lineTo(x,y) : ctx.moveTo(x,y); });
+    ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  const xy = D.out.xy, vx = D.out.vx;
+  // 드래그로 지금 바뀌고 있는 구간을 라인 밑에 흰 테두리로 깔아 둔다 —
+  // "옆에 애들도 따라온다"를 그래프뿐 아니라 트랙 위에서도 보이게.
+  if (DRAG && D.speed.length === xy.length) {
+    ctx.strokeStyle = "#ffffffbb"; ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(4, 0.13*view.k);
+    ctx.beginPath();
+    for (let k = -DRAG.win; k <= DRAG.win; k++) {
+      const i = ((DRAG.index + k) % xy.length + xy.length) % xy.length;
+      const [px,py] = W2S(xy[i][0], xy[i][1], W, H);
+      k === -DRAG.win ? ctx.moveTo(px,py) : ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+  }
+
+  // 현재 라인 — 속도색
+  ctx.lineWidth = Math.max(2, 0.07*view.k); ctx.lineCap = "round";
+  for (let i = 0; i < xy.length; i++) {
+    const j = (i+1) % xy.length;
+    const [ax,ay] = W2S(xy[i][0], xy[i][1], W, H);
+    const [bx,by] = W2S(xy[j][0], xy[j][1], W, H);
+    ctx.strokeStyle = speedColor(vx[i]);
+    ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.stroke();
+  }
+
+  // 위반 표시
+  if ($("showBad").checked) {
+    const hw = D.limits.half_width, mu = D.limits.mu_physical;
+    const rmin = D.limits.car_min_radius;
+    for (let i = 0; i < xy.length; i++) {
+      const wallBad = D.out.clearance[i] < hw;
+      const muBad = D.out.required_mu[i] > mu;
+      const rBad = D.out.radius[i] < rmin;
+      if (!wallBad && !muBad && !rBad) continue;
+      const [x,y] = W2S(xy[i][0], xy[i][1], W, H);
+      ctx.strokeStyle = wallBad || rBad ? "#ff4d4d" : "#ffb02e";
+      ctx.lineWidth = 2; const r = 4;
+      ctx.beginPath();
+      ctx.moveTo(x-r,y-r); ctx.lineTo(x+r,y+r);
+      ctx.moveTo(x+r,y-r); ctx.lineTo(x-r,y+r); ctx.stroke();
+    }
+  }
+
+  // 시작점 + 진행 방향
+  const [s0x,s0y] = W2S(xy[0][0], xy[0][1], W, H);
+  ctx.fillStyle = "#5aa9ff";
+  ctx.beginPath(); ctx.arc(s0x, s0y, 5, 0, 7); ctx.fill();
+
+  // 호버 십자선
+  if (hoverIdx >= 0 && hoverIdx < xy.length) {
+    const [x,y] = W2S(xy[hoverIdx][0], xy[hoverIdx][1], W, H);
+    ctx.strokeStyle = "#ffffff88"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.stroke();
+  }
+}
+
+/* ------------------------------------------------------------ 그래프 */
+function chartGeom(canvas) {
+  return { W: canvas.clientWidth, H: canvas.clientHeight,
+           L: 42, R: 8, T: 22, B: 16 };
+}
+function drawChart(id, series, opts) {
+  const box = $(id), canvas = box.querySelector("canvas");
+  const ctx = canvas.getContext("2d");
+  const g = chartGeom(canvas);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.clearRect(0,0,g.W,g.H);
+  if (!D) return;
+  const sMax = D.out.s[D.out.s.length-1];
+  let lo = opts.lo, hi = opts.hi;
+  for (const sr of series) for (const v of sr.y)
+    if (v != null && isFinite(v)) { lo = Math.min(lo,v); hi = Math.max(hi,v); }
+  // capHi/capLo: 데이터에 큰 값이 하나 섞여 있어도 축을 늘리지 않는다. 벽 여유는
+  // 넓은 구간에서 1.8 m 까지 가는데 정작 봐야 하는 건 차 반폭 근처(0.15~0.5 m)라,
+  // 자동 축을 그대로 두면 위험 구간이 바닥에 눌려 아무것도 안 보인다.
+  if (opts.capHi != null) hi = Math.min(hi, opts.capHi);
+  if (opts.capLo != null) lo = Math.max(lo, opts.capLo);
+  if (hi - lo < 1e-6) hi = lo + 1;
+  const pad = 0.08*(hi-lo); lo -= pad; hi += pad;
+  const X = (s) => g.L + (s/sMax)*(g.W-g.L-g.R);
+  const Y = (v) => g.H-g.B - ((v-lo)/(hi-lo))*(g.H-g.B-g.T);
+
+  ctx.strokeStyle = "#232c38"; ctx.lineWidth = 1;
+  ctx.strokeRect(g.L, g.T, g.W-g.L-g.R, g.H-g.B-g.T);
+  ctx.fillStyle = "#798394"; ctx.font = "10px ui-sans-serif";
+  for (const v of [lo, (lo+hi)/2, hi]) {
+    ctx.fillText(v.toFixed(2), 4, Y(v)+3);
+    ctx.strokeStyle = "#1d2530";
+    ctx.beginPath(); ctx.moveTo(g.L, Y(v)); ctx.lineTo(g.W-g.R, Y(v)); ctx.stroke();
+  }
+  for (const ref of (opts.refs || [])) {
+    if (ref.v < lo || ref.v > hi) continue;
+    ctx.strokeStyle = ref.c; ctx.setLineDash([4,3]); ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(g.L, Y(ref.v)); ctx.lineTo(g.W-g.R, Y(ref.v)); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = ref.c; ctx.fillText(ref.t, g.W-g.R-ctx.measureText(ref.t).width-2, Y(ref.v)-3);
+  }
+  for (const sr of series) {
+    ctx.strokeStyle = sr.c; ctx.lineWidth = sr.w || 1.5;
+    if (sr.dash) ctx.setLineDash(sr.dash);
+    ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < sr.y.length; i++) {
+      const v = sr.y[i];
+      if (v == null || !isFinite(v)) { started = false; continue; }
+      const px = X(sr.x[i]), py = Y(v);
+      started ? ctx.lineTo(px,py) : ctx.moveTo(px,py);
+      started = true;
+    }
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  // 속도 막대 (속도 그래프만) — 이게 유일한 편집 손잡이다.
+  // 곡선/원본선보다 먼저 그리면 선이 막대에 가려지므로 여기서 뒤에 얹는다.
+  if (opts.bars && BARS) {
+    const floor = g.H - g.B;
+    const half = BARS.halfPx;
+    const speed = speedNow();
+    const held = DRAG ? DRAG.bar : -1;
+    for (let k = 0; k < BARS.idx.length; k++) {
+      const i = BARS.idx[k];
+      const v = speed[i];
+      const px = X(D.base.s[i]), py = Y(v);
+      const top = Math.min(Math.max(py, g.T), floor);
+      // 드래그 중 따라오는 옆 막대는 조금 진하게 — 어디까지 딸려오는지 보인다.
+      const following = DRAG && k !== held &&
+        Math.min(Math.abs(i - DRAG.index),
+                 D.n - Math.abs(i - DRAG.index)) <= DRAG.win;
+      ctx.fillStyle = speedColor(v, D.pinned[i] ? 0.55 : (following ? 0.45 : 0.3));
+      ctx.fillRect(px - half, top, 2 * half, floor - top);
+      ctx.fillStyle = speedColor(v, 1);            // 잡는 곳 (막대 머리)
+      ctx.fillRect(px - half, top, 2 * half, 4);
+      if (D.pinned[i]) {                            // 사람이 정한 값
+        ctx.strokeStyle = "#c77dff"; ctx.lineWidth = 1;
+        ctx.strokeRect(px - half + 0.5, top + 0.5, 2 * half - 1, floor - top - 1);
+      }
+      if (k === held || (!DRAG && k === barHover)) {
+        ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
+        ctx.strokeRect(px - half - 1, top - 2, 2 * half + 2, floor - top + 2);
+      }
+    }
+    if (DRAG) {          // 잡고 있는 값의 눈금선
+      const y = Y(speed[DRAG.index]);
+      ctx.strokeStyle = "#ffffff66"; ctx.setLineDash([3,3]); ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(g.L, y); ctx.lineTo(g.W-g.R, y); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  if (hoverIdx >= 0) {
+    const s = D.out.s[Math.min(hoverIdx, D.out.s.length-1)];
+    ctx.strokeStyle = "#ffffff55";
+    ctx.beginPath(); ctx.moveTo(X(s), g.T); ctx.lineTo(X(s), g.H-g.B); ctx.stroke();
+  }
+  box._geom = { g, X, Y, lo, hi, sMax };
+}
+
+function drawCharts() {
+  const s = D.out.s;
+  // 드래그 중에는 파란 곡선도 미리보기(기준 격자) 를 그린다 — 서버 왕복을
+  // 기다리면 막대만 손을 따라오고 곡선이 한 박자 늦게 따라와 어긋나 보인다.
+  const cur = PREVIEW ? { x: D.base.s, y: PREVIEW } : { x: s, y: D.out.vx };
+  drawChart("cSpeed", [
+    { x: D.base.s, y: D.base.vx, c: "#798394", w: 1.2, dash: [4,3] },
+    { x: cur.x, y: cur.y, c: "#5aa9ff", w: 1.9 },
+  ], { lo: 0, hi: D.limits.v_max, bars: true,
+       refs: [{ v: D.limits.v_max, c: "#4a5567", t: "v_max" }] });
+
+  const grip = D.out.required_mu.map(m => D.limits.mu_physical - m);
+  drawChart("cGrip", [
+    { x: s, y: grip, c: "#37d67a", w: 1.7 },
+  ], { lo: -0.1, hi: D.limits.mu_physical, capLo: -0.4,
+       refs: [{ v: 0, c: "#ff4d4d", t: "미끄러짐" },
+              { v: D.limits.mu_physical - D.limits.mu_planning, c: "#4a5567",
+                t: "계획 여유" }] });
+
+  drawChart("cWall", [
+    { x: s, y: D.out.clearance, c: "#5aa9ff", w: 1.7 },
+  ], { lo: 0, hi: 0.6, capHi: 0.9, capLo: -0.05,
+       refs: [{ v: D.limits.half_width, c: "#ff4d4d", t: "차 반폭" }] });
+}
+
+/* ------------------------------------------------------------ 배지 */
+function badges() {
+  const r = D.report, out = [];
+  const add = (cls, text) => out.push(`<span class="badge ${cls}">${text}</span>`);
+  if (!r.format.loadable) {
+    add("bad", "⛔ 차가 안 뜸: " + r.format.problems.join(", "));
+  } else {
+    add("ok", "형식 OK");
+  }
+  const w = r.wall;
+  add(w.violating_pts || w.footprint_violating_pts ? "bad" : "ok",
+      `벽 ${w.min_clearance_m.toFixed(3)} m` +
+      (w.violating_pts ? ` · 침범 ${w.violating_pts}점` : ""));
+  const st = r.steering;
+  add(st.violating_pts ? "bad" : "ok",
+      `R ${st.min_radius_m.toFixed(2)} m` +
+      (st.violating_pts ? ` · 조향포화 ${st.violating_pts}점` : ""));
+  const f = r.friction;
+  add(f.over_physical_pts ? "bad" : (f.over_planning_pts ? "warn" : "ok"),
+      `요구 mu ${f.max_required_mu.toFixed(2)}` +
+      (f.over_physical_pts ? ` · 물리초과 ${f.over_physical_pts}점`
+       : f.over_planning_pts ? ` · 계획초과 ${f.over_planning_pts}점` : ""));
+  const l = r.longitudinal;
+  add(l.over_accel_pts || l.over_decel_pts ? "warn" : "ok",
+      `ax ${l.ax_min.toFixed(2)}~${l.ax_max.toFixed(2)}`);
+  add("flat", `속도 ${r.speed.min.toFixed(2)}~${r.speed.max.toFixed(2)} ` +
+      `(평균 ${r.speed.mean.toFixed(2)}) · 핀 ${r.speed.pinned_pts}`);
+  add("flat", `랩 ${r.length_m.toFixed(2)} m`);
+  $("badges").innerHTML = out.join("");
+}
+
+function readout() {
+  if (!D) return;
+  const i = hoverIdx;
+  if (i < 0) { $("readout").textContent = ""; return; }
+  const j = Math.min(i, D.out.s.length-1);
+  const rows = [
+    ["s", D.out.s[j].toFixed(2) + " m"],
+    ["속도", D.out.vx[j].toFixed(2) + " m/s"],
+    ["요구 mu", D.out.required_mu[j].toFixed(3)],
+    ["남은 그립", (D.limits.mu_physical - D.out.required_mu[j]).toFixed(3)],
+    ["벽 여유", D.out.clearance[j].toFixed(3) + " m"],
+    ["R", D.out.radius[j].toFixed(2) + " m"],
+  ];
+  $("readout").innerHTML = rows.map(
+    ([k,v]) => `<div style="display:flex;justify-content:space-between;gap:12px">
+      <span style="color:var(--dim)">${k}</span><span>${v}</span></div>`).join("");
+}
+
+function redraw() { drawTrack(); drawCharts(); readout(); }
+
+/* ------------------------------------------------------------ 서버 */
+async function api(path, body) {
+  if (busy) return null;
+  busy = true;
+  try {
+    const res = await fetch(path, body ? {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(body)
+    } : {});
+    const data = await res.json();
+    if (data.error) { log("서버 오류: " + data.error, "e"); return null; }
+    return data;
+  } catch (err) {
+    log("통신 실패: " + err, "e"); return null;
+  } finally { busy = false; }
+}
+
+function absorb(data) {
+  if (!data) return;
+  const first = !D;
+  const notes = (data.meta && data.meta.notes) || [];
+  D = data;
+  if (data.layers) LAYERS = data.layers;
+  if (data.reference !== undefined && data.reference) {
+    REF = data.reference;
+    $("refName").textContent = "비교선: " + REF.name;
+    $("refWrap").style.display = "";
+  }
+  $("who").textContent = `${D.meta.map} → ${D.meta.tuned_csv}`;
+  $("undo").disabled = !D.meta.undo_depth;
+  $("inflV").textContent = "±" + D.limits.influence_m.toFixed(1) + " m";
+  markPresets(D.limits.influence_m);
+  if (first) $("infl").value = D.limits.influence_m;
+  for (const note of notes) log(note, note.startsWith("⚠") ? "w" : "g");
+  if (data.saved) log(
+    `저장 ${data.saved.csv}\n  generation ${data.saved.generation_id}` +
+    `  sha ${data.saved.sha256}`, "g");
+  if (first) { sizeAll(); fitView(); }
+  if (!BARS) makeBars();
+  badges(); redraw();
+}
+
+async function edit(...ops) { absorb(await api("/api/edit", { ops })); }
+
+/* ------------------------------------------------------------ 마우스 */
+let hoverIdx = -1, drag = null;
+
+function nearestOut(wx, wy) {
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < D.out.xy.length; i++) {
+    const dx = D.out.xy[i][0]-wx, dy = D.out.xy[i][1]-wy;
+    const d = dx*dx + dy*dy;
+    if (d < bd) { bd = d; best = i; }
+  }
+  return { index: best, dist: Math.sqrt(bd) };
+}
+const track = $("track");
+let lineInflight = false, linePending = null;
+async function pumpLine() {
+  if (lineInflight || !linePending) return;
+  const op = linePending; linePending = null; lineInflight = true;
+  try {
+    const res = await fetch("/api/edit", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({ops:[op]})});
+    const data = await res.json();
+    if (data.error) log("서버 오류: " + data.error, "e"); else absorb(data);
+  } catch (err) { log("통신 실패: " + err, "e"); }
+  finally { lineInflight = false; pumpLine(); }
+}
+function lineOp(phase, ev) {
+  const rect = track.getBoundingClientRect();
+  const [x,y] = S2W(ev.clientX-rect.left, ev.clientY-rect.top,
+                    track.clientWidth, track.clientHeight);
+  linePending = {op:"line_drag", phase, index:drag.index, x, y};
+  pumpLine();
+}
+track.addEventListener("mousedown", (ev) => {
+  if (!D) return;
+  const rect = track.getBoundingClientRect();
+  const [wx,wy] = S2W(ev.clientX-rect.left, ev.clientY-rect.top,
+                      track.clientWidth, track.clientHeight);
+  const near = nearestOut(wx, wy);
+  if (ev.button === 0 && near.dist < 18/view.k) {
+    ev.preventDefault();
+    drag = {kind:"line", index:near.index};
+    track.classList.add("line");
+    lineOp("start", ev);
+    return;
+  }
+  drag = { kind:"pan", x:ev.clientX, y:ev.clientY, cx:view.cx, cy:view.cy };
+  track.classList.add("pan");
+});
+window.addEventListener("mousemove", (ev) => {
+  if (!D) return;
+  const rect = track.getBoundingClientRect();
+  const inside = ev.clientX >= rect.left && ev.clientX <= rect.right &&
+                 ev.clientY >= rect.top && ev.clientY <= rect.bottom;
+  if (drag && drag.kind === "pan") {
+    view.cx = drag.cx - (ev.clientX-drag.x)/view.k;
+    view.cy = drag.cy + (ev.clientY-drag.y)/view.k;
+    redraw(); return;
+  }
+  if (drag && drag.kind === "line") {
+    lineOp("move", ev); return;
+  }
+  if (inside) {
+    const [wx,wy] = S2W(ev.clientX-rect.left, ev.clientY-rect.top,
+                        track.clientWidth, track.clientHeight);
+    const near = nearestOut(wx, wy);
+    if (near.dist < 40/view.k) { hoverIdx = near.index; readout(); drawTrack(); drawCharts(); }
+  }
+});
+window.addEventListener("mouseup", (ev) => {
+  if (drag && drag.kind === "line") lineOp("end", ev);
+  drag = null; track.classList.remove("pan", "line");
+});
+track.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  if (!D) return;
+  const rect = track.getBoundingClientRect();
+  const W = track.clientWidth, H = track.clientHeight;
+  const [bx,by] = S2W(ev.clientX-rect.left, ev.clientY-rect.top, W, H);
+  view.k *= Math.exp(-ev.deltaY * 0.0015);
+  view.k = Math.max(4, Math.min(4000, view.k));
+  const [ax,ay] = S2W(ev.clientX-rect.left, ev.clientY-rect.top, W, H);
+  view.cx += bx-ax; view.cy += by-ay;
+  drawTrack();
+}, { passive: false });
+track.addEventListener("dblclick", () => { fitView(); redraw(); });
+track.addEventListener("contextmenu", (ev) => ev.preventDefault());
+
+/* ---- 속도 막대 잡기 ----------------------------------------------------
+   예전 RViz 튜너의 감각을 그대로 옮긴 부분이다: **막대 하나를 잡고 위/아래로**
+   끌면 그 값이 바뀌고 옆 막대가 falloff 만큼 따라온다. 잡은 뒤에는 커서의 x 를
+   무시하는 게 핵심이다 — 마우스로 위로 끌면 손은 반드시 좌우로도 흔들리는데,
+   x 를 계속 읽으면 지나간 스테이션마다 값이 찍혀서 '점을 하나씩 집어 올리는'
+   느낌이 된다 (이전 버전이 그랬다).
+
+   서버는 잡는 순간의 상태를 기억해 매 프레임 거기서 다시 푼다(speed_drag).
+   여기서 미리보기를 한 번 더 계산하는 이유는 오직 즉시성이다 — 왕복 ~30 ms 를
+   기다리면 막대가 손을 못 따라온다. 값의 진실은 언제나 서버 응답이고,
+   드래그가 끝나면 미리보기를 버린다. */
+let DRAG = null;                 // {bar, index, win, baseV, basePinned}
+let dragInflight = false, dragPending = null;
+// 놓자마자 다시 잡았을 때: 직전 드래그의 응답이 아직 안 왔으면 D 는 한 프레임
+// 뒤처져 있다. 그 상태를 기준으로 삼으면 새 드래그가 살짝 튄다.
+let PENDING_PIN = -1;
+
+function barAt(clientX) {        // 화면 x -> 막대 배열 위치 (가장 가까운 것)
+  const box = $("cSpeed");
+  if (!D || !BARS || !box._geom) return -1;
+  const rect = box.querySelector("canvas").getBoundingClientRect();
+  const { X } = box._geom;
+  const sx = clientX - rect.left;
+  let best = -1, bd = Infinity;
+  for (let k = 0; k < BARS.idx.length; k++) {
+    const d = Math.abs(X(D.base.s[BARS.idx[k]]) - sx);
+    if (d < bd) { bd = d; best = k; }
+  }
+  return best;
+}
+
+function valueAt(clientY) {      // 화면 y -> 속도 (막대 높이만 읽는다)
+  const box = $("cSpeed");
+  const rect = box.querySelector("canvas").getBoundingClientRect();
+  const { g, lo, hi } = box._geom;
+  const v = lo + ((g.H-g.B - (clientY - rect.top)) / (g.H-g.B-g.T)) * (hi-lo);
+  return Math.min(Math.max(v, D.limits.v_min), D.limits.v_max);
+}
+
+/* RacelineState.set_speed 와 같은 식 (line_resolver.py). 창 폭도 서버와 같은
+   influence_m / ds_base 를 쓰므로 드래그를 놓았을 때 화면이 튀지 않는다. */
+function previewSpeed(baseV, basePinned, index, value, win) {
+  const n = baseV.length, lo = D.limits.v_min, hi = D.limits.v_max;
+  const v = baseV.slice();
+  const delta = value - baseV[index];
+  v[index] = value;
+  for (const dir of [1, -1]) {
+    for (let off = 1; off <= win; off++) {
+      const j = ((index + dir*off) % n + n) % n;
+      if (basePinned[j] || j === index) break;
+      const w = 0.5 * (1 + Math.cos(Math.PI * off / win));
+      v[j] = Math.min(Math.max(v[j] + delta*w, lo), hi);
+    }
+  }
+  return v;
+}
+
+/* 드래그 편집은 최신 값 하나만 보낸다 (요청이 밀리면 손보다 뒤처진다). */
+async function pumpDrag() {
+  if (dragInflight || !dragPending) return;
+  const op = dragPending; dragPending = null;
+  dragInflight = true;
+  try {
+    const res = await fetch("/api/edit", {
+      method: "POST", headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ ops: [op] })});
+    const data = await res.json();
+    if (op.phase === "end") { PREVIEW = null; PENDING_PIN = -1; }
+    if (data.error) log("서버 오류: " + data.error, "e");
+    else absorb(data);
+  } catch (err) {
+    log("통신 실패: " + err, "e");
+    PREVIEW = null; PENDING_PIN = -1;
+  } finally { dragInflight = false; pumpDrag(); }
+}
+
+/* 막대 하나를 잡는다 (마우스 드래그든 휠이든 여기서 시작한다). */
+function startDrag(bar) {
+  const index = BARS.idx[bar];
+  // 직전 드래그의 응답이 아직이면 미리보기가 곧 서버 값이 된다 — 그걸 기준으로.
+  const baseV = (PREVIEW || D.speed).slice();
+  const basePinned = D.pinned.slice();
+  if (PENDING_PIN >= 0) basePinned[PENDING_PIN] = 1;
+  DRAG = {
+    bar, index, baseV, basePinned, value: baseV[index],
+    win: Math.max(Math.round(D.limits.influence_m / D.limits.ds_base), 1),
+  };
+  dragPending = {op:"speed_drag", phase:"start", index, value: DRAG.value};
+  pumpDrag();
+}
+
+function setDragValue(value) {
+  value = Math.min(Math.max(value, D.limits.v_min), D.limits.v_max);
+  PREVIEW = previewSpeed(DRAG.baseV, DRAG.basePinned, DRAG.index, value,
+                         DRAG.win);
+  DRAG.value = value;
+  dragPending = {op:"speed_drag", phase:"move", index:DRAG.index, value};
+  pumpDrag();
+  redraw();
+  showTip();
+}
+
+function showTip() {
+  const tip = $("tip"), box = $("cSpeed");
+  if (!DRAG || !box._geom) { tip.style.display = "none"; return; }
+  const { X, Y } = box._geom;
+  const v = speedNow()[DRAG.index], was = DRAG.baseV[DRAG.index];
+  const delta = v - was;
+  tip.textContent = `${v.toFixed(2)} m/s  (${delta >= 0 ? "+" : ""}` +
+                    `${delta.toFixed(2)})`;
+  tip.style.display = "block";
+  tip.style.left = Math.max(4, X(D.base.s[DRAG.index]) -
+                            tip.offsetWidth/2) + "px";
+  tip.style.top = Math.max(2, Y(v) - tip.offsetHeight - 8) + "px";
+}
+
+(function speedBars() {
+  const box = $("cSpeed"), canvas = box.querySelector("canvas");
+  let wheelIdle = null;
+  canvas.addEventListener("mousedown", (ev) => {
+    if (!D || !box._geom) return;
+    ev.preventDefault();
+    const k = barAt(ev.clientX);
+    if (k < 0) return;
+    if (ev.shiftKey) {                    // shift = 그 막대만 원본으로
+      edit({op:"speed_unpin", index: BARS.idx[k]});
+      return;
+    }
+    endDrag();                            // 휠 제스처가 열려 있으면 먼저 닫는다
+    startDrag(k);
+    box.classList.add("grab");
+    setDragValue(valueAt(ev.clientY));
+  });
+  // 호버는 캔버스 위에서만 본다 — window 에 걸면 트랙 캔버스의 호버(hoverIdx)를
+  // 매 이벤트 지워 버린다 (두 리스너가 같은 변수를 두고 싸운다).
+  canvas.addEventListener("mousemove", (ev) => {
+    if (!D || !BARS || DRAG) return;
+    const k = barAt(ev.clientX);
+    if (k === barHover) return;
+    barHover = k;
+    hoverIdx = k >= 0 ? BARS.idx[k] : -1;   // 트랙 쪽에도 같은 자리를 표시
+    redraw();
+  });
+  canvas.addEventListener("mouseleave", () => {
+    if (DRAG || barHover < 0) return;
+    barHover = -1; hoverIdx = -1; redraw();
+  });
+  window.addEventListener("mousemove", (ev) => {
+    if (!DRAG) return;
+    // 버튼을 안 누른 채 움직이면 잡은 게 아니다: 창 밖에서 놓아 mouseup 을
+    // 놓쳤거나(그대로 두면 막대가 계속 커서를 따라다닌다), 휠 제스처가 열린
+    // 채로 손이 옮겨 간 것이다. 둘 다 거기서 확정한다.
+    if (ev.buttons === 0) { endDrag(); return; }
+    setDragValue(valueAt(ev.clientY));
+  });
+  function endDrag() {
+    if (!DRAG) return;
+    clearTimeout(wheelIdle);
+    dragPending = {op:"speed_drag", phase:"end", index:DRAG.index,
+                   value: DRAG.value};
+    pumpDrag();
+    log(`속도 ${DRAG.baseV[DRAG.index].toFixed(2)} → ` +
+        `${DRAG.value.toFixed(2)} m/s  (s=${D.base.s[DRAG.index].toFixed(1)} m, ` +
+        `±${D.limits.influence_m.toFixed(1)} m 따라옴)`);
+    PENDING_PIN = DRAG.index;
+    DRAG = null;
+    box.classList.remove("grab");
+    $("tip").style.display = "none";
+    redraw();
+  }
+  window.addEventListener("mouseup", endDrag);
+  // 휠 = 커서 아래 막대 미세 조절 (±0.1 m/s, Shift 면 ±0.5). 드래그와 같은
+  // 편집 세션을 쓴다 — 연달아 굴린 건 한 번의 조절로 묶여서 되돌리기 한 칸이
+  // 되고, 요청이 밀려도 노치가 버려지지 않는다. 손을 멈추면 확정.
+  canvas.addEventListener("wheel", (ev) => {
+    if (!D || !BARS || !box._geom) return;
+    if (ev.buttons !== 0) return;         // 잡고 끄는 중이면 휠은 무시
+    ev.preventDefault();
+    const k = barAt(ev.clientX);
+    if (k < 0) return;
+    if (!DRAG || DRAG.bar !== k) { endDrag(); startDrag(k); }
+    setDragValue(DRAG.value +
+                 (ev.deltaY < 0 ? 0.1 : -0.1) * (ev.shiftKey ? 5 : 1));
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(endDrag, 500);
+  }, { passive: false });
+})();
+
+/* ------------------------------------------------------------ 컨트롤 */
+$("save").addEventListener("click", async () => {
+  if (!D) return;
+  const r = D.report;
+  let warn = "";
+  if (!r.format.loadable) warn =
+    "⛔ 형식 위반이 있어 이 CSV 로는 차가 뜨지 않습니다:\n  " +
+    r.format.problems.join("\n  ") + "\n\n그래도 저장할까요?";
+  else if (r.unsafe_flags.length) warn =
+    "물리 한계를 넘긴 구간이 있습니다: " + r.unsafe_flags.join(", ") +
+    "\n(원본은 그대로 남고 튜닝본으로만 저장됩니다)\n\n저장할까요?";
+  if (warn && !confirm(warn)) return;
+  absorb(await api("/api/save", {}));
+});
+$("undo").addEventListener("click", () => edit({op:"undo"}));
+$("resetSel").addEventListener("change", (ev) => {
+  const op = ev.target.value; ev.target.value = "";
+  if (!op) return;
+  if (op === "reset_all" && !confirm("전체를 build_map 원본으로 되돌립니다.")) return;
+  edit({op});
+});
+function markPresets(value) {
+  for (const btn of document.querySelectorAll("button.mini[data-infl]"))
+    btn.classList.toggle("on", Math.abs(+btn.dataset.infl - value) < 0.06);
+}
+$("infl").addEventListener("input", (ev) => {
+  $("inflV").textContent = "±" + (+ev.target.value).toFixed(1) + " m";
+  markPresets(+ev.target.value);
+});
+$("infl").addEventListener("change", (ev) =>
+  edit({op:"params", influence_m:+ev.target.value}));
+for (const btn of document.querySelectorAll("button.mini[data-infl]"))
+  btn.addEventListener("click", () => {
+    $("infl").value = btn.dataset.infl;
+    $("inflV").textContent = "±" + (+btn.dataset.infl).toFixed(1) + " m";
+    markPresets(+btn.dataset.infl);
+    edit({op:"params", influence_m:+btn.dataset.infl});
+  });
+for (const id of ["showMap","showBase","showBad","showRef"])
+  $(id).addEventListener("change", redraw);
+
+/* ------------------------------------------------------------ 시작 */
+window.addEventListener("resize", () => {
+  // 막대 격자는 캔버스 폭에서 나온다 — 다시 안 만들면 창을 줄였을 때
+  // 막대가 그래프 밖으로 나가고 잡는 자리도 어긋난다.
+  if (!D) return;
+  sizeAll(); makeBars(); redraw();
+});
+(async function boot() {
+  const data = await api("/api/open");
+  if (!data) { log("초기 로드 실패", "e"); return; }
+  if (data.layers && data.layers.png) {
+    MAPIMG = new Image();
+    MAPIMG.onload = () => redraw();
+    MAPIMG.src = data.layers.png;
+  }
+  absorb(data);
+  log("트랙 선 좌클릭 드래그 = 라인 튜닝 · 빈 공간/우클릭 드래그 = 화면 이동.");
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+[INFO] [1798284717.401057953] [rosbag2_recorder]: Press SPACE for pausing/resuming
+[INFO] [1798284717.402913635] [rosbag2_storage]: Opened database '/home/miru/sysid_bags/sysid_1226_203155/bag/bag_0.db3' for READ_WRITE.
+[INFO] [1798284717.405171106] [rosbag2_recorder]: Listening for topics...
+[INFO] [1798284717.405524780] [rosbag2_recorder]: Event publisher thread: Starting
+[INFO] [1798284717.408410589] [rosbag2_recorder]: Subscribed to topic '/tf_static'
+[INFO] [1798284717.408949401] [rosbag2_recorder]: Subscribed to topic '/tf'
+[INFO] [1798284717.409586416] [rosbag2_recorder]: Subscribed to topic '/teleop'
+[INFO] [1798284717.410500983] [rosbag2_recorder]: Subscribed to topic '/sensors/imu/raw'
+[INFO] [1798284717.410961289] [rosbag2_recorder]: Subscribed to topic '/ackermann_cmd'
+[INFO] [1798284717.411319264] [rosbag2_recorder]: Subscribed to topic '/autonomy/ackermann_cmd'
+[INFO] [1798284717.412243429] [rosbag2_recorder]: Subscribed to topic '/joy'
+[INFO] [1798284717.412935211] [rosbag2_recorder]: Subscribed to topic '/sensors/core'
+[INFO] [1798284717.413441895] [rosbag2_recorder]: Subscribed to topic '/commands/motor/current'
+[INFO] [1798284717.414420198] [rosbag2_recorder]: Subscribed to topic '/commands/motor/speed'
+[INFO] [1798284717.415127372] [rosbag2_recorder]: Subscribed to topic '/sensors/imu'
+[INFO] [1798284717.415442065] [rosbag2_recorder]: Subscribed to topic '/commands/servo/position'
+[INFO] [1798284717.415717958] [rosbag2_recorder]: Subscribed to topic '/commands/motor/brake'
+[INFO] [1798284717.416743279] [rosbag2_recorder]: Subscribed to topic '/odom'
+[INFO] [1798284717.417223132] [rosbag2_recorder]: Subscribed to topic '/safety/emergency_stop'
+[INFO] [1798284717.417646199] [rosbag2_recorder]: Subscribed to topic '/scan'
+[INFO] [1798284717.417984796] [rosbag2_recorder]: Subscribed to topic '/estop_cmd'
+[INFO] [1798284717.418124833] [rosbag2_recorder]: Recording...
+[INFO] [1798284836.937610269] [rosbag2_cpp]: Writing remaining messages from cache to the bag. It may take a while
+[INFO] [1798284836.938683148] [rosbag2_recorder]: Event publisher thread: Exiting
+[INFO] [1798284836.938817303] [rosbag2_recorder]: Recording stopped

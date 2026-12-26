@@ -1,0 +1,8 @@
+# gym 통합 sim: odom은 gym GT, perception은 실제 detector 체인, control은 /drive.
+integration:
+  ros__parameters:
+    scan_topic: /scan
+    odom_topic: /ego_racecar/odom
+    perception_topic: /perception/obstacles_detected
+    waypoints_topic: /local_waypoints
+    drive_topic: /drive

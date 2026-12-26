@@ -1,0 +1,98 @@
+[
+ {
+  "name": "steer_+0.10",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286644.7764802,
+  "v_peak_odom": 0.961,
+  "v_at_brake": 0.956,
+  "dist_odom": 2.443,
+  "brake_dist_odom": 0.202,
+  "brake_time": 0.41,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.458,
+   -0.062,
+   0.831,
+   -4.517
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.263,
+   0.088,
+   1.267,
+   17.273
+  ]
+ },
+ {
+  "name": "steer_-0.10",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286650.2064712,
+  "v_peak_odom": 0.954,
+  "v_at_brake": 0.954,
+  "dist_odom": 2.441,
+  "brake_dist_odom": 0.215,
+  "brake_time": 0.41,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.271,
+   -0.03,
+   0.812,
+   -16.357
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.276,
+   0.12,
+   1.356,
+   3.479
+  ]
+ },
+ {
+  "name": "steer_+0.20",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286655.5342784,
+  "v_peak_odom": 0.956,
+  "v_at_brake": 0.945,
+  "dist_odom": 2.453,
+  "brake_dist_odom": 0.204,
+  "brake_time": 0.41,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.371,
+   -0.113,
+   0.842,
+   -3.662
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.367,
+   0.095,
+   1.304,
+   33.081
+  ]
+ },
+ {
+  "name": "steer_-0.20",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286660.533694,
+  "v_peak_odom": 0.959,
+  "v_at_brake": 0.939,
+  "dist_odom": 2.468,
+  "brake_dist_odom": 0.205,
+  "brake_time": 0.41,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.354,
+   -0.021,
+   0.841,
+   -33.02
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.296,
+   0.154,
+   1.231,
+   4.089
+  ]
+ }
+]

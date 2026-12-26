@@ -1,0 +1,57 @@
+control:
+  ros__parameters:
+    # MAP waypoints are in the map frame, so use the localized map-frame pose.
+    odom_topic: /pf/pose/odom
+    ackermann_topic: /autonomy/ackermann_cmd
+    autonomous_on_start: true
+    # Blocks only the autonomy publisher. Joystick and estop remain independent,
+    # higher-priority ackermann_mux inputs.
+    "localization_gate/enabled": true
+    # 2026-08-22: recovery 전면 비활성 주행 — supervisor를 띄우지 않으므로
+    # require_supervisor는 반드시 false여야 한다(true면 lease가 없어 차가
+    # 출발조차 못 한다). 되살릴 때 둘 다 true로 되돌릴 것.
+    "recovery/require_supervisor": false
+    "recovery/allow_reverse": false
+    # 2026-08-12 NUC2_hangar -> UNICORN2-hj-0331-faster-more-data.
+    # 08-10 타이어 교체 후 4개 폴더/10개 rosbag의 44,496개 유효 표본을
+    # 100~120 ms 응답 지연, 실행 servo gain, 런별 yaw-rate 중립을 보정해 채점했다.
+    # 역조회 조향각 MAE [전체 / 준정상 / 4 m/s 이상]:
+    #   UNICORN2  0.892° / 0.806° / 0.761°
+    #   NUC2      1.290° / 1.313° / 0.990°
+    # 기본 MAE는 10개 bag 모두 개선됐다. hj-acc-test와는 사실상 동률이지만,
+    # 여러 평가 지표와 bag별 승률을 합친 robust rank에서 이 표가 1위였다.
+    # 같은 목표 횡가속도에서 NUC2보다 약 0.2~1.4° 더 조향하므로 첫 주행은
+    # 저속부터 단계적으로 확인하고, 타이어/조향 캘리브레이션 변경 시 재검증한다.
+    # 2026-08-19: UNICORN2(ETH 기증 차량 표, 이 차 재적합 이력 없음) ->
+    # IFAC_realcar_v2 -> IFAC_realcar_v3(같은 날 저녁). 8백/10백 풀링 보정 +
+    # 그 표로 실차 10랩 완주(run_0819_150244, 접촉/이탈 없음) 후, 그 백을
+    # 11번째로 풀링에 추가해 재보정 — 밴드 비율은 8백/10백 때와 같은 모양
+    # (1~4.5 m/s 0.89~0.99, 5~7 m/s 0.49~0.71로 뚝 떨어짐)이라 방법론 자체가
+    # 안정적임을 재확인. 7.0~9.0 m/s 구간은 실측 없음, 마지막 실측 밴드
+    # (6.5-7.0, 비율 0.49)를 유지한 추정 — **이 구간은 여전히 계측이 아니다.**
+    "map/steering_lut_file": "IFAC_realcar_v3_pooled11bag_pacejka_lookup_table.csv"
+
+    # Real-car speed cap. 2026-08-01: 5 m/s 단계(scale 0.83/cap 5.0) 실차 성공
+    # 후 6 m/s 단계 승격 (planning velocity_scale 0.97과 한 변경으로 이동).
+    # 2026-08-07 6.0 -> 7.0: deployment_profiles.RACELINE_V_MAX 를 7.0 으로
+    # 올리면서 짝을 맞춘 것(= scale 1.0 × 7.0). 실제 프로파일 최고속은 여전히
+    # 6.04 m/s 라 이 cap 은 클램프하지 않는 안전 상한이다 — 근거와 스윕 실측은
+    # deployment_profiles.py RACELINE_V_MAX 주석에 있다.
+    # ⚠️ cap 을 올리는 것과 차가 빨라지는 것은 별개다. 08-06 백 4개 실측:
+    #    명령 max 5.50 m/s / 달성(odom) max 5.25 · PF 지면속도 = odom×0.97 이라
+    #    erpm gain 문제가 아니라 프로파일을 못 따라가는 지연이다.
+    # (scale 1.0은 build_map 폐루프 게이트 FAIL — planning yaml 주석 참조)
+    # 2026-08-19 7.0 -> 8.5 -> 9.0(같은 날 저녁, IFAC_realcar_v3와 짝).
+    # ⚠️ 형식상 상한이다 — my_track0818 실측으로 프로파일 최고속은 7 m/s대에서
+    # 자연히 묶여 이 값을 올려도 실제로 그 속도까지 나가지 않는다(아래
+    # RACELINE_V_MAX 주석 참조). deployment_profiles.controller_profile() 이
+    # 이 값과 LUT 최대 속도열이 어긋나면 fail-closed로 죽으므로 LUT 파일을
+    # 바꾸지 않고 이 값만 올리면 안 된다. RACELINE_V_MAX 도 같이 맞출 것.
+    "vehicle/max_speed_mps": 9.0
+    "vehicle/speed_scale": 1.0
+    # Offset 0.3906 (2026-08-26 wheel swap, six-run median): +0.3884 rad maps
+    # to servo 0.05797 with 0.00797 left margin; -0.3578 rad to servo 0.69702
+    # with 0.00298 right margin. Derivation in hardware vesc.yaml.
+    # 2026-12-26 new hardware: 0.33 (measured left limit 19.2 deg = 0.334), see TUNING_STATUS.md section 12
+    "vehicle/max_left_steering_angle_rad": 0.33
+    "vehicle/max_right_steering_angle_rad": 0.33

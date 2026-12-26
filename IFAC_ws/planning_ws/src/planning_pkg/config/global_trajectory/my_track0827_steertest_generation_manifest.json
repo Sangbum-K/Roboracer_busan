@@ -1,0 +1,209 @@
+{
+  "files": [
+    {
+      "bytes": 22473,
+      "path": "planning_ws/src/planning_pkg/scripts/global_traj_sim/outputs/my_track0827_steertest_sp_max9.00ms_margin0.08m_mu1.40.csv",
+      "role": "sp_0",
+      "sha256": "f7bc00767037bb03d26a292b4e727760d199f031bf44098fae63e2b4f1e1139a"
+    },
+    {
+      "bytes": 22473,
+      "path": "planning_ws/src/planning_pkg/config/global_trajectory/my_track0827_steertest_sp_max9.00ms_margin0.08m_mu1.40.csv",
+      "role": "sp_1",
+      "sha256": "f7bc00767037bb03d26a292b4e727760d199f031bf44098fae63e2b4f1e1139a"
+    },
+    {
+      "bytes": 5542,
+      "path": "planning_ws/src/planning_pkg/scripts/global_traj_sim/outputs/my_track0827_steertest_centerline.csv",
+      "role": "centerline_output",
+      "sha256": "b86e638eb15018d438484f9fd55c5787f556d016056b20bc555c0ec9d71c5012"
+    },
+    {
+      "bytes": 5542,
+      "path": "planning_ws/src/planning_pkg/config/centerline/my_track0827_steertest_centerline.csv",
+      "role": "centerline_runtime",
+      "sha256": "b86e638eb15018d438484f9fd55c5787f556d016056b20bc555c0ec9d71c5012"
+    },
+    {
+      "bytes": 22702,
+      "path": "planning_ws/src/planning_pkg/scripts/global_traj_sim/outputs/my_track0827_steertest_iqp_max9.00ms_margin0.08m_mu1.40.csv",
+      "role": "main_output",
+      "sha256": "7d4cae7eabc0e955a70921bb18ae38a7f821d943718b113890e7ce20c58da2e8"
+    },
+    {
+      "bytes": 22702,
+      "path": "planning_ws/src/planning_pkg/config/global_trajectory/my_track0827_steertest_iqp_max9.00ms_margin0.08m_mu1.40.csv",
+      "role": "main_runtime",
+      "sha256": "7d4cae7eabc0e955a70921bb18ae38a7f821d943718b113890e7ce20c58da2e8"
+    }
+  ],
+  "generation_content_sha256": "ebbf396c29074a204b2fe5e840a0b95b71e7621562ed9e8a803bc73bb53f0847",
+  "generation_id": "195b16ca1c13406aa4367a5273ae22d6",
+  "main": "my_track0827_steertest_iqp_max9.00ms_margin0.08m_mu1.40.csv",
+  "map": "my_track0827_steertest",
+  "schema_version": 1,
+  "sp": "my_track0827_steertest_sp_max9.00ms_margin0.08m_mu1.40.csv",
+  "sp_disabled_reason": "",
+  "sp_enabled": true,
+  "sp_expected": "my_track0827_steertest_sp_max9.00ms_margin0.08m_mu1.40.csv",
+  "validation": {
+    "adaptive_safe_dist": {
+      "enabled": true,
+      "narrow_pts": 0,
+      "safe_max": 0.5500000000000002,
+      "safe_median": 0.55,
+      "safe_min": 0.49500000000000005,
+      "total_pts": 44,
+      "width_max": 3.575,
+      "width_median": 2.375,
+      "width_min": 1.6500000000000001
+    },
+    "adaptive_speed_by_width": {
+      "binding_pts": 100,
+      "corner_pts": 224,
+      "enabled": true,
+      "limited_pts": 163,
+      "raw_v_min": 3.846153846153846,
+      "slope_max": 0.065,
+      "slope_min": 0.04474934923688749,
+      "smoothed_pts": 116,
+      "total_pts": 224,
+      "v_min": 4.615384615384615
+    },
+    "advisory_profiles": [
+      "python_sim_tracker"
+    ],
+    "backstop": {
+      "path_error_max_m": 0.2974761459884999,
+      "path_error_steps": 0,
+      "path_error_threshold_m": 0.3,
+      "speed_cut_max_mps": 0.0,
+      "steer_sat_steps": 0,
+      "steer_sat_threshold": 0.85,
+      "total_steps": 209,
+      "triggered_steps": 0
+    },
+    "brake_decel_per_amp": 0.14,
+    "closedloop_footprint_slack_m": 0.0,
+    "gate_profiles": [
+      "cpp_real_car"
+    ],
+    "gate_target": "real",
+    "longitudinal": {
+      "accel_limit_min": 2.2,
+      "ax_sign_flips": 5,
+      "ax_sign_flips_before_smoothing": 6,
+      "decel_limit_min": 2.2,
+      "jerk_limit": 30.0,
+      "jerk_max": 108.85182687648253,
+      "jerk_over_pts": 21,
+      "jerk_p50": 0.979458476557266,
+      "jerk_p99": 88.986241422861,
+      "jerk_p99_before_smoothing": 233.23070382513683,
+      "smooth_passes": 2
+    },
+    "mu_profile": 1.4,
+    "plant_accel_mps2": 4.5,
+    "plant_decel_planned_mps2": 2.38,
+    "profile_settings": [
+      {
+        "config_sources": "/home/miru/IFAC_ws/planning_ws/src/planning_pkg/config/params.yaml + /home/miru/IFAC_ws/planning_ws/src/planning_pkg/config/environments/real_car.yaml + /home/miru/IFAC_ws/control_ws/src/control_pkg/config/params.yaml + /home/miru/IFAC_ws/control_ws/src/control_pkg/config/environments/real_car.yaml",
+        "controller_speed_scale": 1.0,
+        "max_speed_mps": 9.0,
+        "name": "cpp_real_car",
+        "planner_speed_scale": 0.96,
+        "plant": "vesc"
+      },
+      {
+        "config_sources": "/home/miru/IFAC_ws/planning_ws/src/planning_pkg/config/params.yaml + /home/miru/IFAC_ws/planning_ws/src/planning_pkg/config/environments/sim.yaml + /home/miru/IFAC_ws/planning_ws/src/planning_pkg/config/params.yaml + /home/miru/IFAC_ws/planning_ws/src/planning_pkg/config/environments/sim.yaml",
+        "controller_speed_scale": 0.3,
+        "max_speed_mps": 9.0,
+        "name": "python_sim_tracker",
+        "planner_speed_scale": 0.96,
+        "plant": "ideal"
+      }
+    ],
+    "raceline_objective": "iqp",
+    "raceline_v_max_mps": 9.0,
+    "sharp_corner_entry": {
+      "absolute_cap_distance_m": 10.105813721250671,
+      "absolute_cap_pts": 101,
+      "affected_pts": 224,
+      "applied": true,
+      "baseline_lap_time_s": 4.587387651245497,
+      "body_kappa": 0.25,
+      "detected_corners": 2,
+      "direct_binding_pts": 179,
+      "direct_limited_distance_m": 17.910823858261057,
+      "direct_limited_pts": 179,
+      "enabled": true,
+      "entry_kappa": 0.32,
+      "extend_through_body": true,
+      "final_lap_time_s": 4.680977008077293,
+      "hold_m": 2.0,
+      "lap_time_delta_s": 0.09358935683179581,
+      "max_drop_mps": 0.1753335976648689,
+      "max_post_entry_m": 5.002870087093555,
+      "max_speed_mps": 5.0,
+      "mean_drop_mps": 0.10048675884481063,
+      "peak_kappa": 0.5,
+      "preview_m": 4.0,
+      "scale": 0.98,
+      "zones": [
+        {
+          "body_after_entry_m": 4.90281483692802,
+          "body_end_s_m": 13.408192222568884,
+          "end_s_m": 13.408192222568884,
+          "entry_s_m": 8.505377385640864,
+          "peak_kappa": 0.8338486941449356,
+          "post_entry_m": 4.90281483692802,
+          "start_s_m": 4.505377385640864
+        },
+        {
+          "body_after_entry_m": 5.002870087093555,
+          "body_end_s_m": 2.1012643649186744,
+          "end_s_m": 2.1012643649186735,
+          "entry_s_m": 19.512122906839405,
+          "peak_kappa": 0.9775742898233283,
+          "post_entry_m": 5.002870087093555,
+          "start_s_m": 15.512122906839405
+        }
+      ]
+    },
+    "sp_curvature_weight": null,
+    "speed_lookahead": {
+      "enabled": true,
+      "lookahead_s": 0.25,
+      "profile": "cpp_real_car",
+      "raised_pts": 129,
+      "total_pts": 224,
+      "v_drop_max": 0.6056864170996565,
+      "v_mean_after": 5.024163694681225,
+      "v_mean_before": 5.199569141781516,
+      "window_max_m": 1.64583884753983
+    },
+    "velocity_profile_settings": {
+      "corner_accel_mps2": 2.2,
+      "corner_decel_mps2": 2.2,
+      "lat_err_corner_s": 0.065,
+      "lat_err_exit_decay_m": 2.0,
+      "lat_err_kappa_window_m": 10.0,
+      "lat_err_straight_s": 0.03,
+      "longitudinal_smooth_m": 0.55,
+      "longitudinal_smooth_passes": 2,
+      "mu_profile": 1.4,
+      "sharp_corner_body_kappa": 0.25,
+      "sharp_corner_entry_enabled": true,
+      "sharp_corner_entry_hold_m": 2.0,
+      "sharp_corner_entry_kappa": 0.32,
+      "sharp_corner_entry_max_speed_mps": 5.0,
+      "sharp_corner_entry_speed_scale": 0.98,
+      "sharp_corner_peak_kappa": 0.5,
+      "sharp_corner_preview_m": 4.0,
+      "speed_lookahead_s": 0.25,
+      "v_max_mps": 9.0,
+      "width_cap_smooth_m": 0.55,
+      "width_cap_smooth_max_gain": 1.2
+    }
+  }
+}

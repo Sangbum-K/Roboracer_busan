@@ -1,0 +1,8 @@
+# 매핑: planning/control 미기동 — scan/odom만 의미 있음 (나머지는 WAIT로 표시됨)
+integration:
+  ros__parameters:
+    scan_topic: /scan
+    odom_topic: /odom
+    perception_topic: /perception/obstacles
+    waypoints_topic: /local_waypoints
+    drive_topic: /ackermann_cmd

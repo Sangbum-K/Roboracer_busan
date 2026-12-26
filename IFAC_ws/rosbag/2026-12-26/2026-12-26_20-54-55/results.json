@@ -1,0 +1,50 @@
+[
+ {
+  "name": "circle_+0.25",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286120.2512543,
+  "v_peak_odom": 2.029,
+  "v_at_brake": 1.995,
+  "dist_odom": 18.31,
+  "brake_dist_odom": 0.726,
+  "brake_time": 0.74,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.307,
+   -0.375,
+   0.368,
+   -0.305
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.219,
+   0.082,
+   1.726,
+   77.942
+  ]
+ },
+ {
+  "name": "circle_-0.25",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286148.8321707,
+  "v_peak_odom": 2.023,
+  "v_at_brake": 2.0,
+  "dist_odom": 18.413,
+  "brake_dist_odom": 0.777,
+  "brake_time": 0.81,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.304,
+   -0.011,
+   0.351,
+   -82.703
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.334,
+   0.575,
+   1.844,
+   1.77
+  ]
+ }
+]

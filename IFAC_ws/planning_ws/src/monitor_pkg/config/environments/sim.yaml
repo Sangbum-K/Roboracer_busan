@@ -1,0 +1,5 @@
+# sim: f1tenth_gym GT odom
+monitor_node:
+  ros__parameters:
+    monitor/odom_topic: /ego_racecar/odom
+    monitor/ackermann_topic: /drive

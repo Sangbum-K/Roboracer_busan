@@ -1,0 +1,11 @@
+# 매핑 중에는 map frame이 아직 없다 — laser frame 그대로 발행 (소비자 없음, 모니터용)
+obstacle_detector_node:
+  ros__parameters:
+    scan_topic: /scan
+    obstacle_topic: /perception/obstacles
+    target_frame: laser
+    tf_timeout_sec: 0.05
+    range_max: 12.0
+    # 클러스터링 임계값은 params.yaml의 lambda_angle_deg/sigma가 담당한다.
+    gating_distance: 0.5
+    track_timeout: 10

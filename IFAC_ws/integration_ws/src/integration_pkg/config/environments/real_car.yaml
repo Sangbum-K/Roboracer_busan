@@ -1,0 +1,9 @@
+# 실차: localization particle_filter(/pf/pose/odom), perception 팀
+# /perception/obstacles (f1tenth_perception_msgs, laser frame), control /ackermann_cmd.
+integration:
+  ros__parameters:
+    scan_topic: /scan
+    odom_topic: /pf/pose/odom
+    perception_topic: /perception/obstacles
+    waypoints_topic: /local_waypoints
+    drive_topic: /ackermann_cmd

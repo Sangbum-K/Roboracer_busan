@@ -1,0 +1,13 @@
+image: my_track0827_steertest.pgm
+mode: trinary
+resolution: 0.050000
+origin: [-1.369598, -1.378294, 0.000000]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.25
+
+# 이하 참고용 (map_server 는 읽지 않음)
+size_px: [264, 112]
+size_m: [13.20, 5.60]
+bounds_x_m: [-1.37, 11.83]
+bounds_y_m: [-1.38, 4.22]

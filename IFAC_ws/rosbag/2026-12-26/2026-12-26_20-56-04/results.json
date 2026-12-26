@@ -1,0 +1,50 @@
+[
+ {
+  "name": "circle_+0.25",
+  "end": "원 이탈 (미끄러짐)",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286195.5743864,
+  "v_peak_odom": 2.877,
+  "v_at_brake": 2.85,
+  "dist_odom": 27.319,
+  "brake_dist_odom": 1.302,
+  "brake_time": 0.96,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.239,
+   -0.644,
+   0.253,
+   -0.916
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.384,
+   0.092,
+   1.89,
+   86.304
+  ]
+ },
+ {
+  "name": "circle_-0.25",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798286224.032039,
+  "v_peak_odom": 3.024,
+  "v_at_brake": 2.992,
+  "dist_odom": 38.634,
+  "brake_dist_odom": 1.5,
+  "brake_time": 1.09,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.222,
+   -0.035,
+   0.228,
+   -98.267
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.528,
+   0.837,
+   1.948,
+   5.676
+  ]
+ }
+]

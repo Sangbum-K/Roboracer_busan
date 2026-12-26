@@ -1,0 +1,146 @@
+[
+ {
+  "name": "accel_0.5",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798285192.138229,
+  "v_peak_odom": 0.106,
+  "v_at_brake": 0.053,
+  "dist_odom": 0.046,
+  "brake_dist_odom": 0.006,
+  "brake_time": 0.1,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.201,
+   -0.021,
+   0.986,
+   -3.296
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.272,
+   0.074,
+   1.162,
+   3.357
+  ]
+ },
+ {
+  "name": "accel_1.0",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": null,
+  "wall_time": 1798285196.682114,
+  "v_peak_odom": 0.946,
+  "v_at_brake": 0.936,
+  "dist_odom": 1.636,
+  "brake_dist_odom": 0.222,
+  "brake_time": 0.41,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.301,
+   -0.023,
+   0.902,
+   -3.479
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.318,
+   0.081,
+   1.226,
+   2.014
+  ]
+ },
+ {
+  "name": "accel_1.5",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": 1.086,
+  "wall_time": 1798285200.6196887,
+  "v_peak_odom": 1.449,
+  "v_at_brake": 1.445,
+  "dist_odom": 2.079,
+  "brake_dist_odom": 0.458,
+  "brake_time": 0.61,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.467,
+   -0.035,
+   0.694,
+   -8.423
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.203,
+   0.135,
+   1.36,
+   4.15
+  ]
+ },
+ {
+  "name": "accel_2.0",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": 1.009,
+  "wall_time": 1798285204.2569377,
+  "v_peak_odom": 1.967,
+  "v_at_brake": 1.964,
+  "dist_odom": 2.853,
+  "brake_dist_odom": 0.816,
+  "brake_time": 0.86,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.527,
+   -0.078,
+   0.73,
+   -9.766
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.196,
+   0.18,
+   1.273,
+   3.357
+  ]
+ },
+ {
+  "name": "accel_2.5",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": 1.112,
+  "wall_time": 1798285208.2976036,
+  "v_peak_odom": 2.486,
+  "v_at_brake": 2.486,
+  "dist_odom": 4.051,
+  "brake_dist_odom": 1.272,
+  "brake_time": 1.09,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.672,
+   -0.083,
+   0.49,
+   -5.737
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.18,
+   0.25,
+   1.833,
+   5.005
+  ]
+ },
+ {
+  "name": "accel_3.0",
+  "end": "done",
+  "stopped": true,
+  "time_to_speed": 1.111,
+  "wall_time": 1798285213.675143,
+  "v_peak_odom": 2.997,
+  "v_at_brake": 2.997,
+  "dist_odom": 5.006,
+  "brake_dist_odom": 1.754,
+  "brake_time": 1.22,
+  "imu_raw_min_ax_ay_az_wz": [
+   -0.705,
+   -0.083,
+   0.357,
+   -3.54
+  ],
+  "imu_raw_max_ax_ay_az_wz": [
+   0.212,
+   0.163,
+   1.984,
+   6.226
+  ]
+ }
+]

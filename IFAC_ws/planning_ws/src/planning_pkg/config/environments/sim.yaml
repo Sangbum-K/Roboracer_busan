@@ -1,0 +1,339 @@
+# --- gym sim (빠른 확인용) 플래너 프로파일 (stack.launch.py env:=sim) ---
+#
+# 2026-08-12까지 이 파일은 **비어 있었다**. 그래서 env:=sim 은 params.yaml 기본값을
+# 그대로 썼고, 그 기본값은 v-max 6.0 / control cap 4.0 시절의 저속 프로파일이라
+#   velocity_scale 0.5714 (계획 최고 4.0 m/s) · cmd_speed_scale 0.30 · lookahead 10 m
+# 로 실차와 전혀 다른 속도·시야에서 회피를 검증하고 있었다. 그 상태로 "sim에선
+# 됐다"를 말해도 실차와의 대응이 없다 — 그래서 **거동 파라미터를 real_car.yaml과
+# 같게** 맞춘다 (sim_real_car.yaml과 같은 규칙).
+#
+# env:=sim 이 env:=sim_real_car 와 여전히 다른 점은 **파라미터가 아니라 launch**다:
+#   env:=sim          pf:=false (gym GT odom) + vehicle:=gym_default
+#                     (mu 1.0489 / a_max 9.51 / s_max 0.4189 — 실차보다 관대)
+#   env:=sim_real_car pf:=true  (진짜 particle_filter) + vehicle:=real_car
+#                     (mu 0.90 / a_max 4.5 / s_max 0.3220 — 실측 물리)
+# 즉 sim 은 "위치추정·차량물리를 이상화한 빠른 확인", sim_real_car 는 "실차 근사"다.
+# 실차 판정 근거로 쓸 수 있는 건 sim_real_car 쪽뿐이다.
+#
+# 아래에서 real_car.yaml과 다른 것은 배선 2개뿐이고, 둘 다 pf:=false 때문이다
+# (test_sim_profiles_mirror_real_car 의 SIM_WIRING_EXEMPT 참조).
+global_trajectory_node:
+  ros__parameters:
+    # real_car.yaml / sim_real_car.yaml 과 동일 (근거는 real_car.yaml 주석).
+    global_trajectory/velocity_scale: 0.96
+    # ── 조향 능력 속도캡 (2026-08-23) ────────────────────────────────────
+    # control 의 map/steering_lut_file(IFAC_realcar_v3_pooled11bag, 실차 11 백
+    # Pacejka 피팅)을 뒤집어 얻은 표: **최대 조향 0.3578 rad 에서 낼 수 있는
+    # 횡가속 [m/s^2]**. 여기서 kappa_max(v) = a/v^2 가 나온다:
+    #     v     a_lat   kappa   R[m]   플래닝이 쓰던 1.133 대비
+    #    1.5     2.27   1.009   0.99      89 %
+    #    2.0     3.63   0.907   1.10      80 %
+    #    3.0     6.72   0.747   1.34      66 %
+    #    4.0     9.69   0.606   1.65      53 %
+    #    5.0     8.27   0.331   3.02      29 %
+    #    6.0     6.00   0.167   6.00      15 %
+    # (4 m/s 위에서 a_lat 가 도로 줄어드는 것은 표의 그립 천장이다.)
+    #
+    # 왜 켜는가 — my_track0823 레이스라인 344 점 중 **167 점(48.5 %)** 이
+    # 계획 속도에서 낼 수 없는 곡률을 요구하고 있었다(요구/가능 최대 2.02 배).
+    # 그 결과 s=0~4.5 코너에서 차는 **장애물이 없을 때도** |d| p90 0.63 m /
+    # 최대 0.81 m 로 밀렸고(다른 구간은 p90 0.13~0.31), 두 백의 정적 충돌
+    # 4 건이 전부 그 코너에서 났다. 그중 3 건은 **회피할 쪽이 첫 관측부터
+    # 열려 있었다**(좌측 개방률 78~92 %) — 경로가 없어서가 아니라 그린 경로를
+    # 차가 못 따라가서 난 사고다.
+    #
+    # 대가 (같은 CSV 로 재계산):
+    #     계획 랩타임  6.43 s -> 6.79 s  (+5.6 %)
+    #     s 0~4.5 계획속도  4.98 -> 4.16 m/s
+    #   그런데 **실측** 평균 랩은 이미 7.44 s (계획 대비 +16 %) 였다 —
+    #   밀려나가며 잃던 시간이 새로 내는 시간보다 크므로 실측 랩타임은
+    #   나빠지지 않을 가능성이 높다. 첫 런에서 그것부터 확인할 것.
+    #
+    # ⚠️ 이 표는 **차량 + 타이어 + 노면**에 붙는다. control 의
+    #    map/steering_lut_file 을 바꾸면 이 표도 같이 다시 뽑을 것.
+    # ⚠️ 되돌리기: 두 배열을 [] 로 비우면 종전 동작으로 정확히 돌아간다.
+    #    더 보수적으로 가려면 steer_lat_acc_margin 을 0.9 등으로 내린다.
+    #    (spliner/steer_lat_acc_* 와 **같은 값**을 유지할 것.)
+    global_trajectory/steer_lat_acc_speed_brk: [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0]
+    global_trajectory/steer_lat_acc_max_at: [2.27, 3.63, 5.26, 6.72, 8.14, 9.69, 9.60, 8.27, 6.41, 6.00, 5.49, 4.93]
+    global_trajectory/steer_lat_acc_margin: 1.0
+
+frenet_frame_node:
+  ros__parameters:
+    # ⚠️ 배선: pf:=false 라 /pf/pose/odom 이 없다. gym GT(/ego_racecar/odom)를 쓴다.
+    # (sim_race.launch.py 가 pf 값에 따라 이 키를 launch override 로 다시 덮으므로
+    #  통합 실행에서는 어차피 맞춰지지만, planner_stack 단독 실행에서도 맞도록 명시)
+    frenet_frame/odom_mode: sim_gt
+
+perception_obstacle_bridge_node:
+  ros__parameters:
+    # ⚠️ 배선: sim detector 출력. 나머지는 real_car.yaml과 동일하다.
+    bridge/input_topic: /perception/obstacles_detected
+    bridge/output_topic: /perception/obstacles_frenet
+    bridge/target_frame: map
+    bridge/min_confidence: 0.2
+    bridge/wall_margin_m: 0.10
+    # 2026-08-14: 브릿지 발행 32->39.8 Hz 복귀에 맞춘 시정수 보존 (real_car.yaml 주석)
+    bridge/vel_lpf_alpha: 0.25
+    bridge/track_forget_sec: 2.0
+    bridge/tf_timeout_sec: 0.05
+    bridge/tf_allow_latest_fallback: false
+    bridge/tf_max_age_sec: 0.05
+    bridge/max_source_age_sec: 0.15
+    bridge/source_future_tolerance_sec: 0.05
+    bridge/require_source_stamp: true
+    bridge/projection_window_wpnts: 80
+    bridge/projection_reacquire_distance_m: 1.5
+    bridge/max_abs_vs_mps: 4.0   # real_car 미러 (근거는 real_car.yaml)
+    bridge/max_abs_vd_mps: 4.0
+    # A/B로 끄고 싶으면 launch에서 map_filter:=false — yaml을 고치지 말 것
+    # (launch 인자가 env yaml보다 나중에 적용된다).
+    bridge/use_map_filter: true
+    bridge/wall_dist_min_m: 0.30
+    # real_car.yaml과 동일: 작은 visible static 후보만 0.30 -> 0.25m.
+    bridge/visible_static_wall_slack_m: 0.05
+    bridge/visible_static_hold_sec: 0.75
+    # H2H dynamic shadow — real_car.yaml과 동일. 새 벽 static id만 raw dynamic
+    # 상대의 shadow에서 quarantine하며, 확정 정적 장애물은 유지한다.
+    bridge/dynamic_static_shadow_enabled: true
+    bridge/dynamic_static_shadow_ahead_m: 2.50
+    bridge/dynamic_static_shadow_behind_m: 0.25
+    bridge/dynamic_static_shadow_d_m: 1.00
+    bridge/dynamic_static_shadow_hold_sec: 2.50
+    bridge/dynamic_static_shadow_wall_max_m: 0.60
+    bridge/force_low_confidence_dynamic_static: false
+    # 정적 장애물 고정 원통 — 근거는 real_car.yaml 같은 블록.
+    # 0.25 -> 0.30 / 대역 [0.05,0.25] -> [0.02,0.44] (2026-08-22, 세 프로파일
+    # 동시). run_0822_192752 스캔 원 적합으로 물체 실반경이 0.289 로 확인됐고
+    # (0.25 는 매 프레임 4 cm 작게 보던 값), 원시 반경 분포가 옛 대역 밖이라
+    # 고정이 13~41% 프레임에만 걸렸다. 실차와 같은 값을 유지해야 심 A/B 가
+    # 실차 거동을 예측한다.
+    # ── 2026-08-23: 0.25 로 내렸다가 **0.30 으로 되돌렸다** (사람 판단) ──────
+    # 내리자고 한 근거는 남겨 둔다. run_0823_043254 / run_0823_044748 스캔
+    # 실측 — 가시 정적 트랙 8 개, 근거리(0.7~2.5 m) 프레임에서 **시선 수직
+    # 폭**(= 회랑을 막는 방향, 물체 표면점만):
+    #     트랙별 중앙값 0.246 / 0.328 / 0.333 / 0.339 / 0.363 / 0.364 /
+    #                   0.371 / 0.375 m   -> 중앙 0.35, 최댓값 0.462
+    #   이 수치대로면 실제 반경은 0.18~0.23 이고 0.25 면 최댓값 + 2 cm 다.
+    #   (08-22 의 "원시 반경 p50 0.28~0.36"은 원시 클러스터 반경이라 벽/바닥
+    #    점 오염이 섞여 있고, 위 값은 그 오염을 타지 않는 측정이다.)
+    # 폭을 0.60 으로 두는 대가는 한쪽당 5 cm 이고, 좌/우 통로 개폐를 가르는
+    # 여유가 중앙 4.3 cm (043254) / 7.9 cm (044748) 이라 작지 않다:
+    #     "양쪽 다 막힘" 사이클 (같은 두 백, 08-23 의 나머지 변경 전부 반영)
+    #       폭 0.50 (반경 0.25) :   2.3 %  /  20.2 %
+    #       폭 0.58 (반경 0.29) :  16.0 %  /  41.2 %
+    #       폭 0.60 (반경 0.30) :  19.9 %  /  46.0 %   <- 지금 값
+    #     (2026-08-24 재검증: 위 세 줄은 tools/bag_analysis_0823/final2.py 를
+    #      d43.pkl / d47.pkl 에 다시 돌려 그대로 재현했다. 08-23 에 한동안
+    #      0.60 행이 "7.1 % / 32.1 %" 로 적혀 있었는데 그 숫자는 어떤 인자
+    #      조합에서도 재현되지 않는다 — 0.50 행만 맞고 0.60 행이 틀렸었다.
+    #      대가를 3 배 작게 보이게 하는 방향의 오기라, 0.25 로 내릴지
+    #      판단할 때 결론이 뒤집힐 수 있는 자리였다.)
+    #     반경 1 cm 당 대략 4 %p 다. 즉 0.30 -> 0.25 로 내리면 043254 에서
+    #     막힘이 19.9 -> 2.3 %, 044748 에서 46.0 -> 20.2 % 로 준다.
+    # 그래도 0.60 을 유지하는 것이 맞는 선택일 수 있다 — 위 측정은 라이다가
+    # 보는 **앞면 현(chord)** 이라 물체가 원통이 아니거나 뒤가 더 넓으면
+    # 과소평가가 되고, 이 방향의 오류는 곧 접촉이다. 반대로 폭을 키우는
+    # 오류는 "회피를 덜 시도한다"로만 나타난다.
+    # ⚠️ 내리려면 이 값과 아래 band 상한을 **함께** 내릴 것 (invariant:
+    #    band_hi - radius <= 0.15, test_static_cylinder_model_cannot_
+    #    understate_extent). 0.25 로 갈 때 짝은 [0.02, 0.39] 였다.
+    # ⚠️ 확정하려면 콘 참위치가 필요하다 — 통과 직후 스캔에서 물체 표면까지
+    #    최소거리를 재는 도구가 있으면 이 5 cm 를 실측으로 끝낼 수 있다.
+    # ══ 2026-08-24 (3): 0.17 -> 0.15 (대회 콘 실반경 0.10 + 안전 5 cm) ══
+    # 08-24 (2) 의 "실측 지름 30 cm" 는 오기였다 — 그 30 cm 는 이미 안전
+    # 마진이 들어간 고정값 0.15 를 물리 반경으로 오인한 것이고, 거기에 2 cm
+    # 를 또 얹어 0.17 이 됐었다(이중 패딩). 실제 콘은 지름 20 cm 다.
+    # 근거·짝 표·되돌리는 법의 단일 기준은 real_car.yaml 동일 블록.
+    bridge/static_cylinder_radius_m: 0.15
+    # 2026-08-23: radius 를 0.30 으로 되돌렸으므로 상한도 0.44 유지
+    # (불변식 band_hi - radius <= 0.15). 참고로 radius 0.25 짝은 [0.02, 0.39]
+    # 였고 — 0.40 이 아닌 것은 0.40-0.25 = 0.15000000000000002 라는 부동소수
+    # 때문이다 — 그때 적용률은 같은 두 백에서
+    #   [0.02,0.44] 90.0 / 92.3 %  ->  [0.02,0.39] 82.9 / 86.1 % 였다.
+    # 2026-08-24 (3): [0.02, 0.32] -> [0.02, 0.30] (radius 0.15 의 짝, 불변식
+    # band_hi - radius <= 0.15 의 한계값). 아래는 0.44 시절 근거다.
+    bridge/static_cylinder_band_m: [0.02, 0.30]
+    bridge/static_cylinder_open_space_m: 0.30
+    bridge/map_topic: /map
+    bridge/map_timeout_sec: 5.0
+    # ── 랩 기억 — real_car.yaml 과 동일 (근거 주석은 전부 그쪽) ──────────
+    # 세 프로파일이 같은 값을 갖는다. 켜고 끌 때는 셋을 같이 한다 —
+    # test_sim_profiles_mirror_real_car 가 그것을 강제한다.
+    # 2026-08-17: off -> on (run_0817_124904 정면충돌. 근거는 real_car.yaml).
+    # 2026-08-17 (2): on -> off 로 되돌림 — 실차 미검증 거동 변경을 지금
+    # 감수하지 않는다. 다시 켤 조건도 real_car.yaml 에 있다.
+    bridge/memory_enabled: false
+    bridge/memory_confirm_laps: 2
+    bridge/memory_forget_misses: 2
+    bridge/memory_match_s_m: 0.60
+    bridge/memory_match_d_m: 0.35
+    bridge/memory_inject_ahead_m: 12.0
+    bridge/memory_close_requires_match_m: 3.0
+    bridge/memory_dynamic_poison_min_dist_m: 1.0
+    bridge/memory_dynamic_suppress_m: 1.5
+    bridge/memory_relevant_margin_m: 0.25
+    bridge/memory_pos_std_m: 0.12
+    # 2026-08-17: 스캔 카빙 + 중심 매칭 게이트 (근거는 real_car.yaml).
+    # ⚠️ sim 에 /scan 이 없으면 카빙은 판정 보류로 조용히 쉰다 (fail-open).
+    bridge/memory_scan_carve_enabled: true
+    bridge/memory_scan_topic: /scan
+    bridge/memory_scan_clear_frames: 15
+    bridge/memory_scan_range_min_m: 0.3
+    bridge/memory_scan_range_max_m: 7.0
+    bridge/memory_scan_slack_m: 0.25
+    bridge/memory_scan_min_pass_beams: 3
+    bridge/memory_match_latch_cost: 0.5
+    bridge/ego_frenet_topic: /car_state/frenet/odom
+    bridge/ego_frenet_timeout_sec: 0.5
+
+# --- 이하 real_car.yaml과 완전히 동일 (근거 주석은 real_car.yaml 참조) ---
+spliner_node:
+  ros__parameters:
+    spliner/obstacle_topic: /perception/obstacles_frenet
+    spliner/escape_arc_enabled: true
+    spliner/escape_arc_lat_acc: 8.83   # 08-12: 5.5 -> 7.85, 08-13: -> 8.83 (real_car.yaml 근거)
+    spliner/escape_arc_min_speed: 1.2  # 2026-08-17 부터 거부 게이트 아님 (real_car.yaml)
+    spliner/escape_arc_max_heading_rad: 0.80   # 2026-08-12: 0.70 -> 0.80
+    # 2026-08-17: 정지 워치독 (근거는 real_car.yaml)
+    spliner/standstill_watchdog_sec: 2.0
+    spliner/standstill_speed_eps: 0.20
+    spliner/commit_break_requires_visible: true
+    spliner/lookahead_m: 12.0
+    spliner/loop_rate_hz: 30.0
+    spliner/blend_lat_acc_max: 13.734  # 08-22: validation_mu/MU_PROFILE 1.40과 정합
+    spliner/blend_dist_max_m: 8.0
+    spliner/path_lat_acc_max: 13.734
+    spliner/path_decel_max: 6.0
+    # ── 복귀 블렌드 5.0 -> 3.0 (2026-08-24) ─────────────────────────────
+    # 복귀 블렌드 길이의 **하한**이다 (blend_out = max(이 값, BlendDist(...))).
+    # 5.0 m 는 폭 1.5~2.3 m 트랙에서 과해, 복귀가 끝나기 전에 다음 코너의
+    # 좁아지는 벽에 걸려 벽 클램프 경로로 떨어진다 — 시뮬 60초 실측에서
+    # lane_wall_clamped 48 건으로 최다 실패 사유였다.
+    # 단축 사다리 바닥은 geom_out(속도 무관 조향 기하 하한)이라 안전은 그대로.
+    # ⚠️ 실차 미검증.
+    spliner/lane_blend_out_m: 3.0
+    spliner/early_switch_kappa_max: 0.10
+    # real_car.yaml과 같은 회피 기하 예산으로 비교한다.
+    spliner/steer_kappa_scale: 1.25
+    spliner/obs_traj_tresh: 0.45
+    spliner/evasion_dist: 0.35
+    # ── hold 구간 침범 완화의 속도 문턱 [m/s] ─────────────────────────────
+    # 진입 예산(dist_front)이 모자랄 때 hold 구간(장애물 옆 + 뒤 0.5 m)까지
+    # 횡전환에 쓰도록 허용하는 문턱. 대가는 "횡전환이 장애물 **옆에서** 끝나는
+    # 기하"이고, 그때 안전은 CheckPathCollision 한 겹만 남는다.
+    # ── 2026-08-24 에 0.6 -> 2.0 으로 올렸다가 되돌림 (run_0824_164445) ────
+    # 원 주석이 정한 되돌림 조건이 "접촉이 늘면"이었고, 실차에서 충족됐다:
+    #   · 크리프 탈출 로그 26 건 중 8 건이 v > 0.6 — 즉 2.0 이 아니면 열리지
+    #     않았을 완화다. 그중 t=339.54 (v=1.99) / t=409.97 (v=1.45) 는 s=28.8
+    #     콘 조우 랩이고, 두 랩 다 접촉 후 정지(v_min 0.00 / -0.05)로 끝났다.
+    #   · 409.97 은 우측 여유가 -0.30 m (물리적으로 불가) 인 상태에서 횡 0.70 m
+    #     전환을 hold 구간까지 끌고 가도록 열어 준 자리다.
+    # 정지/크리프 탈출이라는 원래 목적에는 0.6 으로 충분하다 (26 건 중 18 건).
+    # 되돌리기: 2.0.
+    spliner/creep_escape_speed: 0.6
+    # ── 2026-08-24 폐기 (run_0824_164445) ────────────────────────────────
+    # 0 = off. Tier-0 재생은 실차에서 단 한 번도 설계대로 동작하지 않았다:
+    #   · ReplayLastGoodEvasion 이 out_wpnts 를 **메시지 통째로** 대입해
+    #     Run() 이 찍은 header.stamp 까지 덮었다 -> 스탬프가 최대 0.97 s 고정
+    #     -> local_trajectory 가 duplicate/out-of-order + source age 로 전량
+    #     기각 -> require_avoidance_heartbeat 로 /local_waypoints 발행 중단.
+    #     실측 공백 50 회 / 47.3 s (주행의 9.2%), 그 구간 티어 결과의 98% 가
+    #     last_good_replay.
+    #   · 커밋(committed_hold)이 충돌로 파기한 경로를 되살렸다 — 파기 29 회 중
+    #     17 회, 그중 11 회가 path_collision.
+    #   · commit_candidate 가 !last_good_replay_now 를 요구하므로 재생 중에는
+    #     커밋 승격이 **구조적으로 불가능**했다. s=28.8 콘 실측: nobs 가 7 에
+    #     도달한 357.00 에 좌측 경로가 커밋됐어야 하는데 재생이 물고 있어
+    #     357.64 에 만료된 뒤 우측(여유 +0.05 m)으로 뒤집혔다. 4 랩 전부 동일.
+    # 하려던 일("티어 실패 시 raceline 복귀 대신 직전 라인 유지")은 이미
+    # committed_hold 가 한다 — 그쪽은 `.wpnts` 만 대입해 헤더가 살아 있다.
+    # 되돌리기: 2.0. 단, 위 셋을 먼저 고치지 않으면 같은 사고가 재현된다.
+    spliner/last_good_hold_sec: 0.0
+    spliner/path_check_margin: 0.15
+    spliner/boundary_tracking_margin_m: 0.10
+    # 벽 예비의 속도 의존분 — 근거는 real_car.yaml 의 같은 키 주석
+    # (run_0815_191056 실측 횡오차 p90). 실차와 반드시 같아야 한다.
+    # ── 속도별 조향 능력 표 (2026-08-23) ─────────────────────────────────
+    # global_trajectory/steer_lat_acc_* 와 **같은 값**이어야 한다 (그쪽 주석에
+    # 표의 출처와 근거가 있다). 레이스라인을 자른 기준과 회피 기동을 판정하는
+    # 기준이 어긋나면 "라인은 되는데 회피만 안 되는" 구간이 생긴다.
+    # 이 표는 spliner 에서 세 곳에 쓰인다:
+    #   (1) BlendDist  — 횡 전환 거리를 그 속도의 실제 그립으로 계산
+    #   (2) BlendGeomFeasible/Floor/SpeedCap — 기동 기하 가부. 특히
+    #       BlendSpeedCap 은 "안 되면 0(정지)"이 아니라 **되는 더 낮은 속도**를
+    #       돌려준다 (그래야 회피가 감속으로 살아난다).
+    #   (3) ApplySpeedProfile — 발행 경로의 점별 속도캡
+    # 경로를 **버리는** 하드 기각은 종전대로 속도 무관 기하 한계를 쓰므로,
+    # 이 표 때문에 새로 기각되는 경로는 없다 (감속만 늘어난다).
+    spliner/steer_lat_acc_speed_brk: [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0]
+    spliner/steer_lat_acc_max_at: [2.27, 3.63, 5.26, 6.72, 8.14, 9.69, 9.60, 8.27, 6.41, 6.00, 5.49, 4.93]
+    spliner/steer_lat_acc_margin: 1.0
+    # ── 회피 사이드 히스테리시스 [m] (2026-08-23) ─────────────────────────
+    # 0.10 = "반대쪽 기동 여유가 10 cm 이상 더 좋을 때만 갈아탄다".
+    # 근거: 좌/우 개폐를 가르는 여유 마진이 중앙 4.3 cm (run_0823_043254) /
+    # 7.9 cm (run_0823_044748) 인데, 같은 정적 장애물 하나의 관측 중심이
+    # 접근하는 동안 표준편차 3.4~5.6 cm, 범위 14~20 cm 로 흔들린다.
+    # 즉 매 프레임 다시 고르면 판정이 노이즈다 — 실제로 조우 1 건당 개방
+    # 사이드가 평균 1.2 회 뒤집혔고, 그 뒤집힘이 90.7 / 124.5 / 133.0 /
+    # 152.0 s 충돌 직전에 전부 있었다.
+    # 문턱을 관측 흔들림(범위 14~20 cm)의 절반 근처로 잡았다. 더 키우면
+    # "처음 잘못 고른 쪽"을 오래 붙잡는 쪽으로 위험이 옮겨간다.
+    # 0 으로 두면 종전 동작.
+    spliner/side_switch_hysteresis_m: 0.10
+    # ── 접촉 회피 후보가 없을 때의 트레일링 속도 바닥 [m/s] (2026-08-23) ──
+    # 트레일링 구제 스캔이 "차체가 안 닿는 후보"를 하나도 못 찾은 사이클에서만
+    # 쓰인다. 종전에는 그럴 때도 **덜 나쁜 쪽**으로 옮겨 갔는데, 실측에서
+    # 그 구제가 고른 후보가 100 % 여유 < 0 이었다 (043254 9/9, 044748 43/43,
+    # 여유 중앙 -0.10 / -0.14 m). 043254 는 9 회 전부 좌우 부호를 뒤집으며
+    # 중앙 0.58 m 를 건너뛰라고 지시했고, 90.7 s 충돌이 그 지시의 결과다.
+    # 이제 옮기지 않고 속도를 낮춘다 — 접촉 에너지는 v^2 이라
+    # 1.5 -> 0.8 m/s 면 3.5 분의 1 이다.
+    # ⚠️ 0 금지 (정적 앞 완전 정지는 스스로 못 푸는 라치, d809831).
+    #    음수면 비활성 = 종전 동작.
+    spliner/trailing_contact_floor_mps: 0.8
+    spliner/boundary_tracking_speed_ref: 3.5
+    # ── 2026-08-23: gain 0.08 -> 0.0 ────────────────────────────────────
+    # 위 논리("빠를수록 추종오차가 크니 벽 예비를 키운다")는 관측으로는
+    # 맞지만, **원인을 예비로 덮는 처방**이었다. 고속 추종오차의 정체가
+    # 밝혀졌기 때문에 원인 쪽을 고치고 이 보정은 걷는다:
+    #   레이스라인의 48.5 % 가 계획 속도에서 조향으로 낼 수 없는 곡률을
+    #   요구하고 있었고(steer_grip_model.hpp), 그래서 차가 코너에서
+    #   장애물 없이도 |d| p90 0.63 m 로 밀렸다. 이제 global_trajectory /
+    #   spliner 의 조향 능력 속도캡이 그 구간을 실제로 낼 수 있는 속도까지
+    #   낮추므로, "고속에서 커지는 오차" 자체가 생기지 않는다.
+    # 걷어야 하는 이유 — 이 항이 회랑을 스스로 닫고 있었다:
+    #   같은 두 백 재구성, 벽 예비 속도항만 제거했을 때
+    #     "양쪽 다 막힘"  38.0 % -> 29.8 %  (run_0823_043254)
+    #                     65.7 % -> 58.2 %  (run_0823_044748)
+    #   실제 벽 여유는 최대 0.22 -> 0.10 m 로 준다. 같은 백에서 차가 실제로
+    #   쓴 우벽 여유가 p1 0.06 / 최소 -0.07 m 였으므로, 0.10 은 그 실측
+    #   분포의 위쪽이다 (즉 0.22 는 실주행이 한 번도 지키지 못한 값이었다).
+    # ⚠️ 조향 능력 속도캡(steer_lat_acc_*)을 끄면 이 값도 0.08 로 되돌릴 것.
+    #    둘은 한 쌍이다 — 캡 없이 gain 만 0 으로 두면 고속 코너에서 벽
+    #    여유가 실제로 얇아진다.
+    spliner/boundary_tracking_speed_gain: 0.0
+    spliner/boundary_tracking_margin_max: 0.22
+    # ↓ real_car.yaml 과 반드시 같아야 한다 (test_sim_profiles_mirror_real_car).
+    #   근거·득실은 params.yaml / real_car.yaml 주석 참조.
+    spliner/boundary_arrival_decel_mps2: 2.0
+    spliner/trailing_ramp_obstacle_check: true
+    # control 의 vehicle/speed_scale 과 반드시 같은 값 (실차·sim 모두 1.0).
+    # 예전엔 여기가 base 의 0.30 이었고 control sim.yaml 도 0.30 이라 짝은
+    # 맞았지만, 그 짝이 실차(1.0)와 달라 동적 상대 trailing 속도 모델이
+    # sim 에서만 3분의 1이었다.
+    spliner/cmd_speed_scale: 1.0
+
+opponent_predictor_node:
+  ros__parameters:
+    predictor/obstacle_topic: /perception/obstacles_frenet
+
+recovery_supervisor_node:
+  ros__parameters:
+    recovery/obstacle_topic: /perception/obstacles_frenet
+    recovery/stuck_timeout_sec: 1.5
+    # 후진/시도 한도는 base params.yaml 값 사용 (allow_reverse true, 후진 0.5m,
+    # 같은 지점 연속 3회). 2026-08-22: "완전히 박았을 때"만 발동 —
+    # stuck + 노즈 벽 접촉 + 완전 정지 3조건 (run_0822_191159 근거).
+    # ⚠️ 배선: pf:=false 라 /pf/pose/odom 이 없다 (frenet odom_mode와 같은 이유).
+    recovery/pose_odom_topic: /ego_racecar/odom

@@ -1,0 +1,8 @@
+# 레이스 맵 (실차와 동일 인터페이스)
+integration:
+  ros__parameters:
+    scan_topic: /scan
+    odom_topic: /pf/pose/odom
+    perception_topic: /perception/obstacles
+    waypoints_topic: /local_waypoints
+    drive_topic: /ackermann_cmd
